@@ -118,6 +118,9 @@ case ${block_device_unit} in
         elif [ ${block_device_size} -ge 32 ]; then
             ${cmd_curl} -sf ${url}/distro/el/partition/scheme/32g.ks                                1>> /tmp/partition.ks 2>/dev/null
             [ ${?} -eq ${exitok} ] && ${cmd_echo} wrote /tmp/partiton.ks as 32g || ${cmd_echo} failed to write /tmp/partition.ks as 32g
+        elif [ ${block_device_size} -ge 20 ]; then
+            ${cmd_curl} -sf ${url}/distro/el/partition/scheme/20g.ks                                1>> /tmp/partition.ks 2>/dev/null
+            [ ${?} -eq ${exitok} ] && ${cmd_echo} wrote /tmp/partiton.ks as 20g || ${cmd_echo} failed to write /tmp/partition.ks as 20g
         else
             ${cmd_curl} -sf ${url}/distro/el/partition/scheme/auto.ks                               1>> /tmp/partition.ks 2>/dev/null
             [ ${?} -eq ${exitok} ] && ${cmd_echo} wrote /tmp/partition.ks as auto || ${cmd_echo} failed to write /tmp/partition.ks as auto
