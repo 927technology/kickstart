@@ -1,9 +1,12 @@
 services:
   trex:
-    image: trexcisco/trex
     cap_add:
       - ALL
+    entrypoint: /usr/local/bin/927/scripts/trex_start.sh
+    image: trexcisco/trex:2.36
     privileged: true
     ports:
       - 127.0.0.1:4500:4500
     restart: always
+    volumes:
+      - /usr/local/bin/927/scripts/trex_start.sh:/usr/local/bin/927/scripts/trex_start.sh
