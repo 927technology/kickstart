@@ -89,7 +89,7 @@ auth        required                    pam_env.so
 auth        required                    pam_faillock.so preauth
 auth        required                    pam_faillock.so authfail
 auth        sufficient                  pam_unix.so try_first_pass nullok
-auth        requried                    pam_deny.so
+auth        required                    pam_deny.so
 
 account     required                    pam_unix.so
 account     required                    pam_faillock.so
