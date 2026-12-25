@@ -106,7 +106,7 @@ session     required                    pam_unix.so
 EOF.password
 
 # pwquality
-cat << EOF.pwquality > /etc/security/pwquality.conf.d
+cat << EOF.pwquality > /etc/security/pwquality.conf.d/927.conf
 crypt_style = sha512
 dcredit = -1
 dictcheck=1
