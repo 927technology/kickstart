@@ -95,7 +95,7 @@ account     required                    pam_unix.so
 account     required                    pam_faillock.so
 
 password    requisite                   pam_pwquality.so try_first_pass local_users_only retry=3 authok_type=
-password    sufficient                  pam_unix.so try_first_pss use_authok nullok sha512 shadow
+password    sufficient                  pam_unix.so try_first_pass use_authok nullok sha512 shadow
 password    required                    pam_deny.so
 
 session     optional                    pam_keyinit.so revoke
