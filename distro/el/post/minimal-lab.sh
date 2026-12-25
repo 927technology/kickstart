@@ -23,7 +23,7 @@ password    requisite                   pam_pwquality.so try_first_pass local_us
 password    suffiient                   pam_pwquality.so try_first_pass use_authok sha512 shadow rounds=100000
 password    required                    pam_deny.so
 
-session     optionsl                    pam_keyinit.so revoke
+session     optional                    pam_keyinit.so revoke
 session     required                    pam_limits.so
 -session    optional                    pam_systemd.so
 session     [success=1 default=ignore]  pam_succeed_if.so service in crond quiet use_uid
@@ -49,10 +49,10 @@ session     required                    pam_unix.so
 EOF.authselect.system-auth
 
 # select authselect profile
-authselect select custom/927_stig
+# authselect select custom/927_stig
 
 # logindefs
-cat << EOF.logindefs > /ec/login.defs
+cat << EOF.logindefs > /etc/login.defs
 MAIL_DIR                                /var/spool/mail
 UMASK                                   022
 HOME_MODE                               0700
