@@ -1,5 +1,5 @@
 # Disk partitioning information
-part /boot              --fstype="xfs"      --size=1024     --ondisk=sda  --fsoptions="defaults,nosuid"
+part /boot              --fstype="xfs"      --size=1024     --ondisk=sda  --fsoptions="defaults,nodev,nosuid"
 part pv.01              --fstype="lvmpv"    --size=19440    --ondisk=sda --encrypted --luks-version=luks2 --passphrase="1qaz2wsx!QAZ@WSX"
 
 #volume group system
