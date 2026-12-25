@@ -15,12 +15,12 @@ firewalld
 -ftp
 gnutls-utils
 -iprutils
+libreswan
 -nfs-utils
 nss-tools
 opensc
 openssh-clients
 openssl-pkcs11
-openswan
 pcsc-lite
 policycoreutils
 policycoreutils-python-utils
