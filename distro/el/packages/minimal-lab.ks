@@ -19,6 +19,7 @@ libreswan
 -nfs-utils
 nss-tools
 opensc
+openscap-scanner
 openssh-clients
 openssl-pkcs11
 pcsc-lite
@@ -27,6 +28,7 @@ policycoreutils-python-utils
 qemu-guest-agent
 rng-tools
 rsyslog
+scap-security-guide
 -sendmail
 sssd
 sudo
