@@ -1,6 +1,242 @@
 #!/bin/bash
 set -euo pipefail
 
+
+# aide
+cat << EOF.aide > /etc/aide.conf
+@@define DBDIR /var/lib/aide
+@@define LOGDIR /var/log/aide
+
+database_in=file:@@{DBDIR}/aide.db.gz
+database_out=file:@@{DBDIR}/aide.db.new.gz
+
+gzip_dbout=yes
+
+database_attrs=H
+database_add_metadata=yes
+
+config_check_warn_unrestricted_rules=false
+
+num_workers=4
+
+log_level=warning
+
+report_level=changed_attributes
+report_format=plain
+report_grouped=yes
+report_summarize_changes=yes
+report_quiet=no
+report_base16=no
+report_url=file:@@{LOGDIR}/aide.log
+report_url=stdout
+
+ALLXTRAHASHES = sha256+sha512+sha512_256+sha3_256+sha3_512+stribog256+stribog512
+EVERYTHING = R+ALLXTRAHASHES
+NORMAL = R+sha512+acl+xattrs-m-c
+CONTENT = ftype+sha512+acl+xattrs
+DIR = ftype+p+i+l+n+u+g+acl+selinux+xattrs
+PERMS = ftype+p+u+g+sha512+acl+selinux+xattrs
+LOG = p+ftype+u+g+n+ANF+ARF+selinux+xattrs
+DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha256
+
+@@include /etc/aide.d ^[a-zA-Z0-9_-]+\.conf$
+
+/boot   NORMAL
+/bin    NORMAL
+/sbin   NORMAL
+/lib    NORMAL
+/lib64  NORMAL
+/opt    CONTENT
+/usr    NORMAL
+!/usr/src
+!/usr/tmp
+
+/root/\..* PERMS
+!/root/.xauth*
+/root   NORMAL
+
+!/etc/mtab
+!/etc/.*~
+
+/etc/hosts$       NORMAL
+/etc/host.conf$   NORMAL
+/etc/hostname$    NORMAL
+/etc/issue$       NORMAL
+/etc/issue.net$   NORMAL
+/etc/protocols$   NORMAL
+/etc/services$    NORMAL
+/etc/localtime$   NORMAL
+/etc/alternatives NORMAL
+/etc/mime.types$  NORMAL
+/etc/terminfo     NORMAL
+/etc/exports$     NORMAL
+/etc/fstab$       NORMAL
+/etc/passwd$      NORMAL
+/etc/group$       NORMAL
+/etc/gshadow$     NORMAL
+/etc/shadow$      NORMAL
+/etc/subgid$      NORMAL
+/etc/subuid$      NORMAL
+/etc/skel         NORMAL
+/etc/sssd         NORMAL
+/etc/swid         NORMAL
+/etc/system-release-cpe$ NORMAL
+/etc/tmux.conf$   NORMAL
+/etc/xattr.conf$  NORMAL
+
+/etc/firewalld    NORMAL
+!/etc/NetworkManager/system-connections
+/etc/NetworkManager NORMAL
+/etc/networks$    NORMAL
+/etc/dhcp         NORMAL
+/etc/wpa_supplicant NORMAL
+/etc/resolv.conf$ DATAONLY
+
+/etc/login.defs$  NORMAL
+/etc/libuser.conf$ NORMAL
+/var/log/faillog$ PERMS
+/var/log/lastlog$ PERMS
+/var/run/faillock PERMS
+/etc/pam.d        NORMAL
+/etc/security     NORMAL
+/etc/securetty$   NORMAL
+/etc/polkit-1     NORMAL
+/etc/sudo.conf$   NORMAL
+/etc/sudoers$     NORMAL
+/etc/sudoers.d    NORMAL
+
+/etc/profile$     NORMAL
+/etc/profile.d    NORMAL
+/etc/bashrc$      NORMAL
+/etc/bash_completion.d NORMAL
+/etc/zprofile$    NORMAL
+/etc/zshrc$       NORMAL
+/etc/zlogin$      NORMAL
+/etc/zlogout$     NORMAL
+/etc/X11          NORMAL
+/etc/shells$      NORMAL
+
+/etc/dnf          NORMAL
+/etc/yum.repos.d  NORMAL
+
+/var/log/audit    PERMS
+/etc/audit        NORMAL
+/etc/libaudit.conf$ NORMAL
+/etc/aide.conf$   NORMAL
+
+/etc/rsyslog.conf$ NORMAL
+/etc/rsyslog.d    NORMAL
+/etc/logrotate.conf$ NORMAL
+/etc/logrotate.d  NORMAL
+/etc/systemd/journald.conf$ NORMAL
+
+/var/log          LOG
+/var/log/journal  LOG-xattrs-n
+/var/run/utmp     LOG
+
+/etc/pkcs11       NORMAL
+/etc/pki          NORMAL
+/etc/ssl          NORMAL
+/etc/certmonger   NORMAL
+/var/lib/systemd/random-seed$ PERMS
+
+/etc/systemd      NORMAL
+/etc/sysconfig    NORMAL
+/etc/rc.d         NORMAL
+/etc/tmpfiles.d   NORMAL
+/etc/machine-id$  NORMAL
+
+/etc/default      NORMAL
+/etc/grub.d       NORMAL
+/etc/grub2.cfg$   NORMAL
+/etc/dracut.conf$ NORMAL
+/etc/dracut.conf.d NORMAL
+
+/etc/ld.so.cache$ NORMAL
+/etc/ld.so.conf$  NORMAL
+/etc/ld.so.conf.d NORMAL
+/etc/ld.so.preload$ NORMAL
+
+/etc/sysctl.conf$ NORMAL
+/etc/sysctl.d     NORMAL
+/etc/modprobe.d   NORMAL
+/etc/modules-load.d NORMAL
+/etc/depmod.d     NORMAL
+/etc/udev         NORMAL
+/etc/crypttab$    NORMAL
+
+/var/spool/at     CONTENT
+/etc/at.allow$    CONTENT
+/etc/at.deny$     CONTENT
+/etc/anacrontab$  NORMAL
+/etc/cron.allow$  NORMAL
+/etc/cron.deny$   NORMAL
+/etc/cron.d       NORMAL
+/etc/cron.daily   NORMAL
+/etc/cron.hourly  NORMAL
+/etc/cron.monthly NORMAL
+/etc/cron.weekly  NORMAL
+/etc/crontab$     NORMAL
+/var/spool/cron/root CONTENT
+
+/etc/chrony.conf$ NORMAL
+/etc/chrony.keys$ NORMAL
+
+/etc/aliases$     NORMAL
+/etc/aliases.db$  NORMAL
+/etc/postfix      NORMAL
+
+/etc/ssh/sshd_config$ NORMAL
+/etc/ssh/ssh_config$ NORMAL
+
+/etc/stunnel      NORMAL
+
+/etc/vsftpd       CONTENT
+
+/etc/cups         NORMAL
+/etc/cupshelpers  NORMAL
+/etc/avahi        NORMAL
+
+/etc/httpd        NORMAL
+
+/etc/named        NORMAL
+/etc/named.conf$  NORMAL
+/etc/named.iscdlv.key$ NORMAL
+/etc/named.rfc1912.zones$ NORMAL
+/etc/named.root.key$ NORMAL
+
+/etc/xinetd.conf$ NORMAL
+/etc/xinetd.d     NORMAL
+
+/etc/ipsec.conf$  NORMAL
+/etc/ipsec.secrets$ NORMAL
+/etc/ipsec.d      NORMAL
+
+/etc/usbguard     NORMAL
+
+/etc              PERMS
+
+!/var/log/sa
+!/var/log/aide.log
+
+!/var/log/httpd
+!/boot/grub2/grubenv
+EOF.aide
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 authselect_profile=927_stig
 authselect_profile_name='927 Stig authentication profile'
 
