@@ -250,6 +250,14 @@ EOF.authselect.system-auth
 # select authselect profile
 authselect select custom/927_stig with-faillock without-nullok with-pwhistory --force
 
+# cron
+chmod 700 /etc/cron.d
+chmod 700 /etc/cron.daily
+chmod 700 /etc/cron.hourly
+chmod 700 /etc/cron.monthly
+chmod 700 /etc/cron.weekly
+chmod 600 /etc/crontab
+
 # logindefs
 cat << EOF.logindefs > /etc/login.defs
 MAIL_DIR                                /var/spool/mail
@@ -275,6 +283,7 @@ SUB_GID_COUNT                           65536
 
 ENCRYPT_METHOD                          SHA512
 SHA_CRYPT_MAX_ROUNDS                    100000
+SHA_CRYPT_MIN_ROUNDS                    100000
 USERGROUPS_ENAB                         yes
 CREATE_HOME                             yes
 HMAC_CRYPTO_ALGO                        SHA512
@@ -301,6 +310,39 @@ if [[ ! -d /var/log/faillock ]]; then
 
 fi
 
+# kdump
+systemctl mask --now kdump.service
+
+# pam - su
+cat << EOF.pam-su > /etc/pam.d.su
+#%PAM-1.0
+auth		  required	  pam_env.so
+auth		  sufficient	pam_rootok.so
+
+# Uncomment the following line to implicitly trust users in the "wheel" group.
+#auth		  sufficient	pam_wheel.so trust use_uid
+
+# Uncomment the following line to require a user to be in the "wheel" group.
+auth		  required	  pam_wheel.so use_uid
+auth		  substack	  system-auth
+auth		  include		  postlogin
+
+account		sufficient	pam_succeed_if.so uid = 0 use_uid quiet
+account		include		  system-auth
+
+password	include		  system-auth
+
+session		include		  system-auth
+session		include		  postlogin
+session		optional	  pam_xauth.so
+EOF.pam-su
+
+# pwage
+for user in $( cat /etc/passwd | grep /bin/bash$ | awk -F":" '{print $1}' ); do
+  chage -M 60 ${user}
+  chage -m 1 ${user}
+done
+
 # pwhistory
 cat << EOF.pwhistory > /etc/security/pwhistory.conf
 enforce_for_root
@@ -324,6 +366,13 @@ ocredit = -1
 retry = 3
 ucredit = -1
 EOF.pwquality
+
+# systemd
+cat << EOF.systemd-system > /etc/systemd/system.conf
+CtrlAltDelBurstAction=none
+EOF.systemd-system
+
+systemctl mask ctrl-alt-del.target
 
 # write luks password to file
 # this will be replaced later with a secret service lookup
