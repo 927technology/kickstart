@@ -107,7 +107,7 @@ session     optional                                     pam_gnome_keyring.so on
 EOF.authselect.system-auth
 
 # select authselect profile
-authselect select custom/927_stig with-faillock without-nullok with-pwhistory
+authselect select custom/927_stig with-faillock without-nullok with-pwhistory --force
 
 # logindefs
 cat << EOF.logindefs > /etc/login.defs
