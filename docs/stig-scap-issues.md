@@ -8,6 +8,21 @@ automated check is not a substitute for verifying the STIG requirement. Record
 scanner mismatches and retain findings as open until resolved or an exemption is
 approved and logged; do not imply an exemption has been granted.
 
+## Exception: V-271455 government login notice
+
+- Requirement: `V-271455` / `OL09-00-000090` requires the exact Standard
+  Mandatory DoD Notice and Consent Banner at command-line login.
+- Exception approved by Chris on 2026-12-26: the 927 environment is not a DoD
+  system. The government-specific notice would misrepresent ownership and
+  authority, so the image uses a 927 Technology authorized-use and monitoring
+  notice instead. This is an exception, not STIG compliance or a scanner false
+  positive.
+- Scope: 927 Oracle Linux 9 minimal-lab systems. The 927 notice is installed
+  for local and SSH logins. SSH banner requirement `V-271487` also calls for
+  the government notice; its separate compliance status requires review.
+- Verification: rebuild the image and confirm the notice appears before local
+  and SSH authentication. Record the scan result and retain this exception.
+
 ## Open: AIDE database directive mismatch
 
 - Profile: `xccdf_org.ssgproject.content_profile_stig`
@@ -68,3 +83,27 @@ re-evaluate the updated image before classifying the remaining scanner results.
   effective selections; record any scanner mismatches with evidence.
 - Keep audit and AIDE report notification validation deferred until a usable
   notification system is available.
+## Open: remaining findings from the 2026-12-26 syslog scan
+
+The full scan of syslog-01 reported 143 failures before the subsequent source
+changes. The scan report is `927-stig-report-20261226-rebuild.html`; source
+changes are not proof of deployment or compliance. Rebuild and rescan before
+closing findings. The separately approved V-271455 exception and deferred
+notification decisions above remain in effect.
+
+The staged baseline now includes the uncommon-protocol module blocks,
+Bluetooth, cramfs and USB storage blocks, persistent network/kernel settings,
+debug-shell and Ctrl-Alt-Del masks, a corrected PAM `su` path and SSH defaults.
+Verify each corresponding result after deployment, including loaded module
+state, effective per-interface sysctls and effective SSH settings for each
+relevant user and group.
+
+The remaining findings require further work. They include sudo
+reauthentication and passwordless automation, GRUB password and boot arguments,
+account and home-directory policies, smart cards and SSSD, USBGuard policy,
+chrony, DNS, package signature checks, additional kernel controls, audit rules
+and audit failure actions, remote log transport, and mail routing. Do not mark
+these compliant or exempt without verification or an explicit exception.
+Remote log receiving is intentional on syslog-01; assess that role separately.
+The deferred audit and AIDE notification work remains open. Reconcile SSH
+banner finding V-271487 with the approved V-271455 exception separately.

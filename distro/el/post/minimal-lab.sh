@@ -1,9 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
+# Vulnerability references identify related controls, not verified compliance.
+
+
+# AIDE
+# Vulnerability IDs: V-271496 (open), V-271497 (deferred), V-271498, V-271499, V-271500, V-271569
 
 # aide
-cat << EOF.aide > /etc/aide.conf
+cat << 'EOF.aide' > /etc/aide.conf
 @@define DBDIR /var/lib/aide
 @@define LOGDIR /var/log/aide
 
@@ -233,50 +238,104 @@ DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha512
 !/boot/grub2/grubenv
 EOF.aide
 
+# AIDE creates a fresh baseline for each clone.
+install -d -m 0750 /etc/aide.d
+
+install -d -m 0700 /var/lib/aide /var/log/aide
+cat << 'EOF.aide-init' > /usr/local/sbin/927-aide-init
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+# Do not bless an incomplete or failed cloud-init deployment as a baseline.
+if ! /usr/bin/cloud-init status --wait; then
+  /usr/bin/logger -p authpriv.err -t 927-aide 'Baseline not created: cloud-init did not complete successfully.'
+  exit 1
+fi
+if [[ -e /var/lib/aide/aide.db.gz ]]; then
+  exit 0
+fi
+if ! /usr/sbin/aide --init; then
+  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE baseline initialization failed.'
+  exit 1
+fi
+if [[ ! -s /var/lib/aide/aide.db.new.gz ]]; then
+  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE produced no baseline database.'
+  exit 1
+fi
+mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+/usr/bin/logger -p authpriv.notice -t 927-aide 'AIDE baseline initialized after cloud-init.'
+EOF.aide-init
+chmod 0700 /usr/local/sbin/927-aide-init
+
+cat << 'EOF.aide-check' > /usr/local/sbin/927-aide-check
+#!/bin/bash
+set -uo pipefail
+umask 077
+if [[ ! -s /var/lib/aide/aide.db.gz ]]; then
+  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE check failed: baseline database is missing.'
+  exit 1
+fi
+/usr/sbin/aide --check
+result=${?}
+if [[ ${result} -eq 0 ]]; then
+  /usr/bin/logger -p authpriv.notice -t 927-aide 'AIDE check completed without detected changes.'
+else
+  /usr/bin/logger -p authpriv.warning -t 927-aide "AIDE check reported changes or an error (exit ${result}); inspect the service journal and /var/log/aide/aide.log."
+fi
+exit "${result}"
+EOF.aide-check
+chmod 0700 /usr/local/sbin/927-aide-check
+
+cat << 'EOF.aide-init-service' > /etc/systemd/system/927-aide-init.service
+[Unit]
+Description=Initialize the AIDE baseline after cloud-init
+After=cloud-final.service
+ConditionPathExists=!/var/lib/aide/aide.db.gz
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/927-aide-init
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=cloud-final.service
+EOF.aide-init-service
+
+cat << 'EOF.aide-check-service' > /etc/systemd/system/927-aide-check.service
+[Unit]
+Description=Check file integrity with AIDE
+Requires=927-aide-init.service
+After=927-aide-init.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/927-aide-check
+TimeoutStartSec=infinity
+EOF.aide-check-service
+
+cat << 'EOF.aide-timer' > /etc/systemd/system/927-aide-check.timer
+[Unit]
+Description=Run the daily AIDE integrity check
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF.aide-timer
+systemctl enable 927-aide-init.service 927-aide-check.timer
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-authselect_profile=927_stig
-authselect_profile_name='927 Stig authentication profile'
-
-# Enable first-boot provisioning and Proxmox guest reporting in every clone.
-systemctl enable cloud-init-local.service cloud-init.service cloud-config.service cloud-final.service qemu-guest-agent.service
-
-# Keep cloned systems synchronized with publicly available NTP servers.
-cat <<'EOF.chrony' > /etc/chrony.conf
-pool 2.pool.ntp.org iburst
-sourcedir /run/chrony-dhcp
-driftfile /var/lib/chrony/drift
-makestep 1.0 3
-rtcsync
-keyfile /etc/chrony.keys
-ntsdumpdir /var/lib/chrony
-leapsectz right/UTC
-logdir /var/log/chrony
-EOF.chrony
-
-# Reset cloud-init state and machine identity without starting another boot.
-cloud-init clean --logs --machine-id --seed
-
-# Each clone must generate its own SSH host keys on first boot.
-rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+# Audit
+# Vulnerability IDs: V-271527, V-271528, V-271564, V-271565, V-278952
 
 # Audit rules are installed into the image; auditd loads them on first boot.
 install -m 0600 /usr/share/audit/sample-rules/10-base-config.rules /etc/audit/rules.d/10-927-base.rules
 install -m 0600 /usr/share/audit/sample-rules/30-stig.rules /etc/audit/rules.d/30-927-stig.rules
 
-cat <<'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
+cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 # Audit privileged actions, kernel modules, file deletion and mount changes.
 -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F key=modules
 -a always,exit -F arch=b32 -S init_module,finit_module,delete_module -F key=modules
@@ -308,100 +367,18 @@ done
 printf '%s\n' '-e 2' > /etc/audit/rules.d/99-927-finalize.rules
 chmod 0600 /etc/audit/rules.d/99-927-finalize.rules
 
-# AIDE creates a fresh baseline for each clone.
-install -d -m 0750 /etc/aide.d
 
-install -d -m 0700 /var/lib/aide /var/log/aide
-cat <<'EOF.aide-init' > /usr/local/sbin/927-aide-init
-#!/bin/bash
-set -euo pipefail
-umask 077
+# Authselect
+# Vulnerability IDs: V-271611, V-271614, V-271625, V-271626, V-271837, V-271838
 
-# Do not bless an incomplete or failed cloud-init deployment as a baseline.
-if ! /usr/bin/cloud-init status --wait; then
-  /usr/bin/logger -p authpriv.err -t 927-aide 'Baseline not created: cloud-init did not complete successfully.'
-  exit 1
-fi
-if [[ -e /var/lib/aide/aide.db.gz ]]; then
-  exit 0
-fi
-if ! /usr/sbin/aide --init; then
-  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE baseline initialization failed.'
-  exit 1
-fi
-if [[ ! -s /var/lib/aide/aide.db.new.gz ]]; then
-  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE produced no baseline database.'
-  exit 1
-fi
-mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
-/usr/bin/logger -p authpriv.notice -t 927-aide 'AIDE baseline initialized after cloud-init.'
-EOF.aide-init
-chmod 0700 /usr/local/sbin/927-aide-init
-
-cat <<'EOF.aide-check' > /usr/local/sbin/927-aide-check
-#!/bin/bash
-set -uo pipefail
-umask 077
-if [[ ! -s /var/lib/aide/aide.db.gz ]]; then
-  /usr/bin/logger -p authpriv.err -t 927-aide 'AIDE check failed: baseline database is missing.'
-  exit 1
-fi
-/usr/sbin/aide --check
-result=$?
-if [[ ${result} -eq 0 ]]; then
-  /usr/bin/logger -p authpriv.notice -t 927-aide 'AIDE check completed without detected changes.'
-else
-  /usr/bin/logger -p authpriv.warning -t 927-aide "AIDE check reported changes or an error (exit ${result}); inspect the service journal and /var/log/aide/aide.log."
-fi
-exit "${result}"
-EOF.aide-check
-chmod 0700 /usr/local/sbin/927-aide-check
-
-cat <<'EOF.aide-init-service' > /etc/systemd/system/927-aide-init.service
-[Unit]
-Description=Initialize the AIDE baseline after cloud-init
-After=cloud-final.service
-ConditionPathExists=!/var/lib/aide/aide.db.gz
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/927-aide-init
-TimeoutStartSec=infinity
-
-[Install]
-WantedBy=cloud-final.service
-EOF.aide-init-service
-
-cat <<'EOF.aide-check-service' > /etc/systemd/system/927-aide-check.service
-[Unit]
-Description=Check file integrity with AIDE
-Requires=927-aide-init.service
-After=927-aide-init.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/927-aide-check
-TimeoutStartSec=infinity
-EOF.aide-check-service
-
-cat <<'EOF.aide-timer' > /etc/systemd/system/927-aide-check.timer
-[Unit]
-Description=Run the daily AIDE integrity check
-
-[Timer]
-OnCalendar=*-*-* 03:15:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF.aide-timer
-systemctl enable 927-aide-init.service 927-aide-check.timer
+authselect_profile=927_stig
+authselect_profile_name='927 Stig authentication profile'
 
 # authselect
 authselect create-profile ${authselect_profile} -b sssd
 printf '%s\n' "${authselect_profile_name}" > /etc/authselect/custom/${authselect_profile}/README
 
-cat << EOF.authselect.password-auth > /etc/authselect/custom/${authselect_profile}/password-auth
+cat << 'EOF.authselect.password-auth' > /etc/authselect/custom/${authselect_profile}/password-auth
 auth        required                                     pam_deny.so # Smartcard authentication is required     {include if "with-smartcard-required"}
 auth        required                                     pam_faillock.so preauth silent                         {include if "with-faillock"}
 auth        sufficient                                   pam_u2f.so cue                                         {include if "with-pam-u2f"}
@@ -441,7 +418,7 @@ session     optional                                     pam_sss.so
 session     optional                                     pam_gnome_keyring.so auto_start                        {include if "with-pam-gnome-keyring"}
 EOF.authselect.password-auth
 
-cat << EOF.authselect.system-auth > /etc/authselect/custom/${authselect_profile}/system-auth
+cat << 'EOF.authselect.system-auth' > /etc/authselect/custom/${authselect_profile}/system-auth
 auth        required                                     pam_env.so
 auth        required                                     pam_faildelay.so delay=2000000
 auth        required                                     pam_faillock.so preauth silent                         {include if "with-faillock"}
@@ -492,6 +469,37 @@ EOF.authselect.system-auth
 # select authselect profile
 authselect select custom/927_stig with-faillock without-nullok with-pwhistory --force
 
+
+# Chrony
+# Vulnerability IDs: None identified
+
+# Keep cloned systems synchronized with publicly available NTP servers.
+cat << 'EOF.chrony' > /etc/chrony.conf
+pool 2.pool.ntp.org iburst
+sourcedir /run/chrony-dhcp
+driftfile /var/lib/chrony/drift
+makestep 1.0 3
+rtcsync
+keyfile /etc/chrony.keys
+ntsdumpdir /var/lib/chrony
+leapsectz right/UTC
+logdir /var/log/chrony
+EOF.chrony
+
+
+# Cloud-init and QEMU guest agent
+# Vulnerability IDs: None identified
+
+# Enable first-boot provisioning and Proxmox guest reporting in every clone.
+systemctl enable cloud-init-local.service cloud-init.service cloud-config.service cloud-final.service qemu-guest-agent.service
+
+# Reset cloud-init state and machine identity without starting another boot.
+cloud-init clean --logs --machine-id --seed
+
+
+# Cron
+# Vulnerability IDs: V-271827, V-271830
+
 # cron
 chmod 700 /etc/cron.d
 chmod 700 /etc/cron.daily
@@ -500,197 +508,122 @@ chmod 700 /etc/cron.monthly
 chmod 700 /etc/cron.weekly
 chmod 600 /etc/crontab
 
-# System-wide shell startup files based on the Oracle Linux 9 image.
-cat <<'EOF.profile' > /etc/profile
-# /etc/profile
 
-# System wide environment and startup programs, for login setup
-# Functions and aliases go in /etc/bashrc
+# Faillock
+# Vulnerability IDs: V-271754, V-271755, V-271836, V-271839, V-271840, V-271841, V-271842
 
-# It's NOT a good idea to change this file unless you know what you
-# are doing. It's much better to create a custom.sh shell script in
-# /etc/profile.d/ to make custom changes to your environment, as this
-# will prevent the need for merging in future updates.
+# faillock
+cat << 'EOF.faillock' > /etc/security/faillock.conf
+audit
+even_deny_root
 
-pathmunge () {
-    case ":${PATH}:" in
-        *:"$1":*)
-            ;;
-        *)
-            if [ "$2" = "after" ] ; then
-                PATH=$PATH:$1
-            else
-                PATH=$1:$PATH
-            fi
-    esac
-}
+dir = /var/log/faillock
+deny = 3
+fail_interval = 900
+unlock_time = 0
+EOF.faillock
 
-
-if [ -x /usr/bin/id ]; then
-    if [ -z "$EUID" ]; then
-        # ksh workaround
-        EUID=`/usr/bin/id -u`
-        UID=`/usr/bin/id -ru`
-    fi
-    USER="`/usr/bin/id -un`"
-    LOGNAME=$USER
-    MAIL="/var/spool/mail/$USER"
-fi
-
-# Path manipulation
-if [ "$EUID" = "0" ]; then
-    pathmunge /usr/sbin
-    pathmunge /usr/local/sbin
-else
-    pathmunge /usr/local/sbin after
-    pathmunge /usr/sbin after
-fi
-
-HOSTNAME=$(/usr/bin/hostnamectl --transient 2>/dev/null) || \
-HOSTNAME=$(/usr/bin/hostname 2>/dev/null) || \
-HOSTNAME=$(/usr/bin/uname -n)
-
-HISTSIZE=1000
-if [ "$HISTCONTROL" = "ignorespace" ] ; then
-    export HISTCONTROL=ignoreboth
-else
-    export HISTCONTROL=ignoredups
-fi
-
-export PATH USER LOGNAME MAIL HOSTNAME HISTSIZE HISTCONTROL
-
-for i in /etc/profile.d/*.sh /etc/profile.d/sh.local ; do
-    if [ -r "$i" ]; then
-        if [ "${-#*i}" != "$-" ]; then
-            . "$i"
-        else
-            . "$i" >/dev/null
-        fi
-    fi
-done
-
-unset i
-unset -f pathmunge
-
-if [ -n "${BASH_VERSION-}" ] ; then
-        if [ -f /etc/bashrc ] ; then
-                # Bash login shells run only /etc/profile
-                # Bash non-login shells run only /etc/bashrc
-                # Check for double sourcing is done in /etc/bashrc.
-                . /etc/bashrc
-       fi
-fi
-
-# Apply the system default after sourcing shell startup files.
-umask 077
-EOF.profile
-chmod 0644 /etc/profile
-
-cat <<'EOF.bashrc' > /etc/bashrc
-# /etc/bashrc
-
-# System wide functions and aliases
-# Environment stuff goes in /etc/profile
-
-# It's NOT a good idea to change this file unless you know what you
-# are doing. It's much better to create a custom.sh shell script in
-# /etc/profile.d/ to make custom changes to your environment, as this
-# will prevent the need for merging in future updates.
-
-# Prevent doublesourcing
-if [ -z "$BASHRCSOURCED" ]; then
-  BASHRCSOURCED="Y"
-
-  # are we an interactive shell?
-  if [ "$PS1" ]; then
-    if [ -z "$PROMPT_COMMAND" ]; then
-      case $TERM in
-      xterm*|vte*)
-        if [ -e /etc/sysconfig/bash-prompt-xterm ]; then
-            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-xterm
-        else
-            PROMPT_COMMAND='printf "\033]0;%s@%s:%s\007" "${USER}" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"'
-        fi
-        ;;
-      screen*)
-        if [ -e /etc/sysconfig/bash-prompt-screen ]; then
-            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-screen
-        else
-            PROMPT_COMMAND='printf "\033k%s@%s:%s\033\\" "${USER}" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"'
-        fi
-        ;;
-      *)
-        [ -e /etc/sysconfig/bash-prompt-default ] && PROMPT_COMMAND=/etc/sysconfig/bash-prompt-default
-        ;;
-      esac
-    fi
-    # Turn on parallel history
-    shopt -s histappend
-    history -a
-    # Turn on checkwinsize
-    shopt -s checkwinsize
-    [ "$PS1" = "\\s-\\v\\\$ " ] && PS1="[\u@\h \W]\\$ "
-    # You might want to have e.g. tty in prompt (e.g. more virtual machines)
-    # and console windows
-    # If you want to do so, just add e.g.
-    # if [ "$PS1" ]; then
-    #   PS1="[\u@\h:\l \W]\\$ "
-    # fi
-    # to your custom modification shell script in /etc/profile.d/ directory
-  fi
-
-  if ! shopt -q login_shell ; then # We're not a login shell
-    # Need to redefine pathmunge, it gets undefined at the end of /etc/profile
-    pathmunge () {
-        case ":${PATH}:" in
-            *:"$1":*)
-                ;;
-            *)
-                if [ "$2" = "after" ] ; then
-                    PATH=$PATH:$1
-                else
-                    PATH=$1:$PATH
-                fi
-        esac
-    }
-
-    # Apply the system default for non-login Bash shells.
-    umask 077
-
-    SHELL=/bin/bash
-    # Only display echos from profile.d scripts if we are no login shell
-    # and interactive - otherwise just process them to set envvars
-    for i in /etc/profile.d/*.sh; do
-        if [ -r "$i" ]; then
-            if [ "$PS1" ]; then
-                . "$i"
-            else
-                . "$i" >/dev/null
-            fi
-        fi
-    done
-
-    unset i
-    unset -f pathmunge
-  fi
+if [[ ! -d /var/log/faillock ]]; then
+  mkdir -p /var/log/faillock
+  chmod 0755 /var/log/faillock
+  semanage fcontext -a -t faillog_t '/var/log/faillock(/.*)?'
+  restorecon -R -v /var/log/faillock
 
 fi
-# vim:ts=4:sw=4
-EOF.bashrc
-chmod 0644 /etc/bashrc
 
-cat <<'EOF.tmout' > /etc/profile.d/927-tmout.sh
-# End idle interactive Bash sessions after 15 minutes.
-if [ -n "${BASH_VERSION-}" ]; then
-  if ! declare -p TMOUT 2>/dev/null | grep -q '^declare -[^ ]*r'; then
-    declare -xr TMOUT=900
-  fi
-fi
-EOF.tmout
-chmod 0644 /etc/profile.d/927-tmout.sh
+
+# File systems
+# Vulnerability IDs: None identified
+
+grep -E "^tmpfs[[:space:]]+/dev/shm" /etc/fstab || echo 'tmpfs  /dev/shm  tmpfs  defaults,nodev,nosuid,noexec,mode=1777  0  0' >> /etc/fstab
+
+
+# Kdump
+# Vulnerability IDs: None identified
+
+# kdump
+systemctl mask --now kdump.service
+
+
+# Kernel modules
+# Vulnerability IDs: V-271443, V-271444, V-271445, V-271446, V-271447, V-271448, V-271449, V-271450
+
+# V-271443 through V-271447: disable unused protocol and FireWire modules.
+cat << 'EOF.uncommon-protocols' > /etc/modprobe.d/927-uncommon-protocols.conf
+install atm /bin/false
+blacklist atm
+install can /bin/false
+blacklist can
+install firewire-core /bin/false
+blacklist firewire-core
+install sctp /bin/false
+blacklist sctp
+install tipc /bin/false
+blacklist tipc
+install bluetooth /bin/false
+blacklist bluetooth
+install cramfs /bin/false
+blacklist cramfs
+install usb-storage /bin/false
+blacklist usb-storage
+EOF.uncommon-protocols
+chmod 0644 /etc/modprobe.d/927-uncommon-protocols.conf
+
+
+# Kernel sysctl
+# Vulnerability IDs: V-271745, V-271746, V-271749, V-271761, V-271865, V-271866, V-271867, V-271868, V-271870, V-271871, V-271872, V-271873, V-271874, V-271877, V-271879, V-271880, V-271881, V-271883, V-271884
+
+# Persistent hardening for minimal-lab guests that do not route traffic.
+cat << 'EOF.sysctl' > /etc/sysctl.d/99-927-stig.conf
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.default.accept_source_route = 0
+net.ipv4.ip_forward = 0
+net.ipv4.conf.all.log_martians = 1
+net.ipv4.conf.default.log_martians = 1
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.icmp_ignore_bogus_error_responses = 1
+net.ipv4.tcp_syncookies = 1
+net.ipv6.conf.all.accept_ra = 0
+net.ipv6.conf.default.accept_ra = 0
+net.ipv6.conf.all.accept_source_route = 0
+net.ipv6.conf.default.accept_source_route = 0
+net.ipv6.conf.all.forwarding = 0
+kernel.dmesg_restrict = 1
+kernel.perf_event_paranoid = 2
+kernel.yama.ptrace_scope = 1
+kernel.randomize_va_space = 2
+EOF.sysctl
+chmod 0644 /etc/sysctl.d/99-927-stig.conf
+
+
+# Login banner
+# Vulnerability IDs: V-271455 (exception), V-271487 (open)
+
+# V-271455: 927 is not a U.S. Government system; see the STIG exception.
+cat << 'EOF.issue' > /etc/issue
+
+ █████╗ ██████╗ ███████╗
+██╔══██╗╚════██╗╚════██║
+╚██████║ █████╔╝    ██╔╝
+ ╚═══██║██╔═══╝    ██╔╝ 
+ █████╔╝███████╗   ██║  
+ ╚════╝ ╚══════╝   ╚═╝  
+                        
+       927 TECHNOLOGY
+
+Authorized access only. Use of this system may be monitored and logged.
+Users should have no expectation of privacy when using this system.
+Unauthorized access or activity is prohibited.
+EOF.issue
+
+
+# Login defaults
+# Vulnerability IDs: V-271696
 
 # logindefs
-cat << EOF.logindefs > /etc/login.defs
+cat << 'EOF.logindefs' > /etc/login.defs
 MAIL_DIR                                /var/spool/mail
 UMASK                                   077
 HOME_MODE                               0700
@@ -722,30 +655,28 @@ HMAC_CRYPTO_ALGO                        SHA512
 FAIL_DELAY                              4
 EOF.logindefs
 
-# faillock
-cat << EOF.faillock > /etc/security/faillock.conf
-audit
-even_deny_root
 
-dir = /var/log/faillock
-deny = 3
-fail_interval = 900
-unlock_time = 0
-EOF.faillock
+# LUKS and TPM
+# Vulnerability IDs: None identified
 
-if [[ ! -d /var/log/faillock ]]; then
-  mkdir -p /var/log/faillock
-  chmod 0755 /var/log/faillock
-  semanage fcontext -a -t faillog_t '/var/log/faillock(/.*)?'
-  restorecon -R -v /var/log/faillock
+# write luks password to file
+# this will be replaced later with a secret service lookup
 
-fi
+mkdir -p /usr/local/etc/927/luks
+printf '%s' '1qaz2wsx!QAZ@WSX' > /usr/local/etc/927/luks/dev_sda2
 
-# kdump
-systemctl mask --now kdump.service
+luks_device=/dev/sda2
+passphrase_file=/usr/local/etc/927/luks/dev_sda2
+
+clevis luks bind -y -k "${passphrase_file}" \
+  -d "${luks_device}" tpm2 '{}'
+
+
+# PAM su
+# Vulnerability IDs: V-271723
 
 # pam - su
-cat << EOF.pam-su > /etc/pam.d.su
+cat << 'EOF.pam-su' > /etc/pam.d/su
 #%PAM-1.0
 auth		  required	  pam_env.so
 auth		  sufficient	pam_rootok.so
@@ -768,21 +699,33 @@ session		include		  postlogin
 session		optional	  pam_xauth.so
 EOF.pam-su
 
+
+# Password aging
+# Vulnerability IDs: V-271630, V-271632
+
 # pwage
 for user in $( cat /etc/passwd | grep /bin/bash$ | awk -F":" '{print $1}' ); do
   chage -M 60 ${user}
   chage -m 1 ${user}
 done
 
+
+# Password history
+# Vulnerability IDs: None identified
+
 # pwhistory
-cat << EOF.pwhistory > /etc/security/pwhistory.conf
+cat << 'EOF.pwhistory' > /etc/security/pwhistory.conf
 enforce_for_root
 
 remember = 5
 EOF.pwhistory
 
+
+# Password quality
+# Vulnerability IDs: V-271612, V-271613, V-271615, V-271616, V-271617, V-271618, V-271619, V-271620, V-271621, V-271633, V-271636, V-271637
+
 # pwquality
-cat << EOF.pwquality > /etc/security/pwquality.conf.d/927.conf
+cat << 'EOF.pwquality' > /etc/security/pwquality.conf.d/927.conf
 enforce_for_root
 
 dcredit = -1
@@ -798,33 +741,256 @@ retry = 3
 ucredit = -1
 EOF.pwquality
 
+
+# Shell environment
+# Vulnerability IDs: V-271693, V-271695
+
+# System-wide shell startup files based on the Oracle Linux 9 image.
+cat << 'EOF.profile' > /etc/profile
+# /etc/profile
+
+# System wide environment and startup programs, for login setup
+# Functions and aliases go in /etc/bashrc
+
+# It's NOT a good idea to change this file unless you know what you
+# are doing. It's much better to create a custom.sh shell script in
+# /etc/profile.d/ to make custom changes to your environment, as this
+# will prevent the need for merging in future updates.
+
+pathmunge () {
+    case ":${PATH}:" in
+        *:"${1}":*)
+            ;;
+        *)
+            if [ "${2}" = "after" ] ; then
+                PATH=${PATH}:${1}
+            else
+                PATH=${1}:${PATH}
+            fi
+    esac
+}
+
+
+if [ -x /usr/bin/id ]; then
+    if [ -z "${EUID}" ]; then
+        # ksh workaround
+        EUID=`/usr/bin/id -u`
+        UID=`/usr/bin/id -ru`
+    fi
+    USER="`/usr/bin/id -un`"
+    LOGNAME=${USER}
+    MAIL="/var/spool/mail/${USER}"
+fi
+
+# Path manipulation
+if [ "${EUID}" = "0" ]; then
+    pathmunge /usr/sbin
+    pathmunge /usr/local/sbin
+else
+    pathmunge /usr/local/sbin after
+    pathmunge /usr/sbin after
+fi
+
+HOSTNAME=$(/usr/bin/hostnamectl --transient 2>/dev/null) || \
+HOSTNAME=$(/usr/bin/hostname 2>/dev/null) || \
+HOSTNAME=$(/usr/bin/uname -n)
+
+HISTSIZE=1000
+if [ "${HISTCONTROL}" = "ignorespace" ] ; then
+    export HISTCONTROL=ignoreboth
+else
+    export HISTCONTROL=ignoredups
+fi
+
+export PATH USER LOGNAME MAIL HOSTNAME HISTSIZE HISTCONTROL
+
+for i in /etc/profile.d/*.sh /etc/profile.d/sh.local ; do
+    if [ -r "${i}" ]; then
+        if [ "${-#*i}" != "${-}" ]; then
+            . "${i}"
+        else
+            . "${i}" >/dev/null
+        fi
+    fi
+done
+
+unset i
+unset -f pathmunge
+
+if [ -n "${BASH_VERSION-}" ] ; then
+        if [ -f /etc/bashrc ] ; then
+                # Bash login shells run only /etc/profile
+                # Bash non-login shells run only /etc/bashrc
+                # Check for double sourcing is done in /etc/bashrc.
+                . /etc/bashrc
+       fi
+fi
+
+# Apply the system default after sourcing shell startup files.
+umask 077
+EOF.profile
+chmod 0644 /etc/profile
+
+cat << 'EOF.bashrc' > /etc/bashrc
+# /etc/bashrc
+
+# System wide functions and aliases
+# Environment stuff goes in /etc/profile
+
+# It's NOT a good idea to change this file unless you know what you
+# are doing. It's much better to create a custom.sh shell script in
+# /etc/profile.d/ to make custom changes to your environment, as this
+# will prevent the need for merging in future updates.
+
+# Prevent doublesourcing
+if [ -z "${BASHRCSOURCED}" ]; then
+  BASHRCSOURCED="Y"
+
+  # are we an interactive shell?
+  if [ "${PS1}" ]; then
+    if [ -z "${PROMPT_COMMAND}" ]; then
+      case ${TERM} in
+      xterm*|vte*)
+        if [ -e /etc/sysconfig/bash-prompt-xterm ]; then
+            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-xterm
+        else
+            PROMPT_COMMAND='printf "\033]0;%s@%s:%s\007" "${USER}" "${HOSTNAME%%.*}" "${PWD/#${HOME}/\~}"'
+        fi
+        ;;
+      screen*)
+        if [ -e /etc/sysconfig/bash-prompt-screen ]; then
+            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-screen
+        else
+            PROMPT_COMMAND='printf "\033k%s@%s:%s\033\\" "${USER}" "${HOSTNAME%%.*}" "${PWD/#${HOME}/\~}"'
+        fi
+        ;;
+      *)
+        [ -e /etc/sysconfig/bash-prompt-default ] && PROMPT_COMMAND=/etc/sysconfig/bash-prompt-default
+        ;;
+      esac
+    fi
+    # Turn on parallel history
+    shopt -s histappend
+    history -a
+    # Turn on checkwinsize
+    shopt -s checkwinsize
+    [ "${PS1}" = "\\s-\\v\\\$ " ] && PS1="[\u@\h \W]\\$ "
+    # You might want to have e.g. tty in prompt (e.g. more virtual machines)
+    # and console windows
+    # If you want to do so, just add e.g.
+    # if [ "${PS1}" ]; then
+    #   PS1="[\u@\h:\l \W]\\$ "
+    # fi
+    # to your custom modification shell script in /etc/profile.d/ directory
+  fi
+
+  if ! shopt -q login_shell ; then # We're not a login shell
+    # Need to redefine pathmunge, it gets undefined at the end of /etc/profile
+    pathmunge () {
+        case ":${PATH}:" in
+            *:"${1}":*)
+                ;;
+            *)
+                if [ "${2}" = "after" ] ; then
+                    PATH=${PATH}:${1}
+                else
+                    PATH=${1}:${PATH}
+                fi
+        esac
+    }
+
+    # Apply the system default for non-login Bash shells.
+    umask 077
+
+    SHELL=/bin/bash
+    # Only display echos from profile.d scripts if we are no login shell
+    # and interactive - otherwise just process them to set envvars
+    for i in /etc/profile.d/*.sh; do
+        if [ -r "${i}" ]; then
+            if [ "${PS1}" ]; then
+                . "${i}"
+            else
+                . "${i}" >/dev/null
+            fi
+        fi
+    done
+
+    unset i
+    unset -f pathmunge
+  fi
+
+fi
+# vim:ts=4:sw=4
+EOF.bashrc
+chmod 0644 /etc/bashrc
+
+cat << 'EOF.tmout' > /etc/profile.d/927-tmout.sh
+# End idle interactive Bash sessions after 15 minutes.
+if [ -n "${BASH_VERSION-}" ]; then
+  if ! declare -p TMOUT 2>/dev/null | grep -q '^declare -[^ ]*r'; then
+    declare -xr TMOUT=900
+  fi
+fi
+EOF.tmout
+chmod 0644 /etc/profile.d/927-tmout.sh
+
+
+# SSH
+# Vulnerability IDs: V-271487 (open), V-271703, V-271704, V-271705, V-271706, V-271708, V-271709, V-271710, V-271711, V-271712, V-271713, V-271714, V-271715, V-271716, V-271718, V-271720, V-271721
+
+# Display the same 927 notice before SSH authentication.
+cp /etc/issue /etc/issue.net
+chmod 0644 /etc/issue /etc/issue.net
+mkdir -p /etc/ssh/sshd_config.d
+printf '%s\n' 'Banner /etc/issue.net' > /etc/ssh/sshd_config.d/01-banner.conf
+chmod 0644 /etc/ssh/sshd_config.d/01-banner.conf
+
+# Explicit SSH defaults; role-specific configuration must preserve these controls.
+cat << 'EOF.sshd' > /etc/ssh/sshd_config.d/00-927-stig.conf
+ClientAliveCountMax 0
+ClientAliveInterval 600
+GSSAPIAuthentication no
+HostbasedAuthentication no
+IgnoreRhosts yes
+IgnoreUserKnownHosts yes
+KerberosAuthentication no
+LogLevel VERBOSE
+PermitEmptyPasswords no
+PermitRootLogin no
+PermitUserEnvironment no
+PrintLastLog yes
+PubkeyAuthentication yes
+RekeyLimit 1G 1h
+StrictModes yes
+X11Forwarding no
+X11UseLocalhost yes
+EOF.sshd
+chmod 0600 /etc/ssh/sshd_config.d/00-927-stig.conf
+
+# Each clone must generate its own SSH host keys on first boot.
+rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+
+
+# Systemd
+# Vulnerability IDs: V-271742, V-271751, V-271752
+
+systemctl mask debug-shell.service ctrl-alt-del.target
+
 # systemd
-cat << EOF.systemd-system > /etc/systemd/system.conf
+cat << 'EOF.systemd-system' > /etc/systemd/system.conf
 CtrlAltDelBurstAction=none
 EOF.systemd-system
-
-# systemctl mask ctrl-alt-del.target
 
 
 # The AIDE baseline is initialized separately on each clone after cloud-init.
 
 
-# write luks password to file
-# this will be replaced later with a secret service lookup
-grep -E "^tmpfs[[:space:]]+/dev/shm" /etc/fstab || echo 'tmpfs  /dev/shm  tmpfs  defaults,nodev,nosuid,noexec,mode=1777  0  0' >> /etc/fstab
-
-mkdir -p /usr/local/etc/927/luks
-printf '%s' '1qaz2wsx!QAZ@WSX' > /usr/local/etc/927/luks/dev_sda2
-
-luks_device=/dev/sda2
-passphrase_file=/usr/local/etc/927/luks/dev_sda2
-
-clevis luks bind -y -k "${passphrase_file}" \
-  -d "${luks_device}" tpm2 '{}'
+# Template finalization
+# Vulnerability IDs: V-271454
 
 # Carry installer FIPS mode into the installed boot entries and initramfs.
 if grep -qw 'fips=1' /proc/cmdline; then
-  cat <<'EOF.dracut-fips' > /etc/dracut.conf.d/40-927-fips.conf
+  cat << 'EOF.dracut-fips' > /etc/dracut.conf.d/40-927-fips.conf
 add_dracutmodules+=" fips clevis clevis-pin-tpm2 "
 EOF.dracut-fips
   grubby --update-kernel=ALL --args="fips=1"
