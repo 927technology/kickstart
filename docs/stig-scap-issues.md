@@ -1,8 +1,12 @@
 # STIG and SCAP issues
 
 Track verified scanner mismatches and outstanding findings for the Oracle Linux 9
-minimal-lab image. A passing automated check is not a substitute for validating
-the effective security control.
+minimal-lab image. The STIG is the standard: meet its stated requirements, or
+log an exemption when a requirement cannot be achieved. An interpretation of
+technical equivalence does not establish agreement with the standard. A passing
+automated check is not a substitute for verifying the STIG requirement. Record
+scanner mismatches and retain findings as open until resolved or an exemption is
+approved and logged; do not imply an exemption has been granted.
 
 ## Open: AIDE database directive mismatch
 
@@ -22,7 +26,8 @@ the effective security control.
   expected change to `/var/log/audit/audit.log` (exit 4).
 - Follow-up: retest after updating SCAP content or AIDE; document the result
   and retain manual evidence until the installed check recognizes the active
-  configuration.
+  configuration. If the stated requirement cannot be met, log an exemption;
+  none has been recorded.
 
 ## Open: AIDE audit-tool scanner check
 
@@ -36,7 +41,8 @@ change is staged for a future image; rebuild and rescan to verify deployment.
 Notification and delivery of audit and AIDE report findings to designated
 personnel are TBD. Defer this work and the related notification finding until
 a usable notification system is in place. The AIDE daily systemd timer remains
-configured; notification delivery is not yet established.
+configured; notification delivery is not yet established. This is an open
+requirement, not an approved exemption; log an exemption if it cannot be met.
 
 ## Open: AIDE selection attributes
 

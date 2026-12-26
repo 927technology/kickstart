@@ -31,14 +31,14 @@ report_base16=no
 report_url=file:@@{LOGDIR}/aide.log
 report_url=stdout
 
-ALLXTRAHASHES = sha256+sha512+sha512_256+sha3_256+sha3_512+stribog256+stribog512
-EVERYTHING = R+ALLXTRAHASHES
+ALLXTRAHASHES = sha512
+EVERYTHING = R+sha512+acl+xattrs
 NORMAL = R+sha512+acl+xattrs-m-c
 CONTENT = ftype+sha512+acl+xattrs
-DIR = ftype+p+i+l+n+u+g+acl+selinux+xattrs
+DIR = ftype+p+i+l+n+u+g+acl+selinux+xattrs+sha512
 PERMS = ftype+p+u+g+sha512+acl+selinux+xattrs
-LOG = p+ftype+u+g+n+ANF+ARF+selinux+xattrs
-DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha256
+LOG = p+ftype+u+g+n+ANF+ARF+selinux+xattrs+sha512+acl
+DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha512
 
 @@include /etc/aide.d ^[a-zA-Z0-9_-]+\.conf$
 
@@ -141,7 +141,7 @@ DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha256
 /etc/systemd/journald.conf$ NORMAL
 
 /var/log          LOG
-/var/log/journal  LOG-xattrs-n
+/var/log/journal  LOG-n
 /var/run/utmp     LOG
 
 /etc/pkcs11       NORMAL
