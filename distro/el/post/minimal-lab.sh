@@ -372,7 +372,7 @@ cat << EOF.systemd-system > /etc/systemd/system.conf
 CtrlAltDelBurstAction=none
 EOF.systemd-system
 
-systemctl mask ctrl-alt-del.target
+# systemctl mask ctrl-alt-del.target
 
 # write luks password to file
 # this will be replaced later with a secret service lookup
