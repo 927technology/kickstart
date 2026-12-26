@@ -611,9 +611,7 @@ EOF.systemd-system
 # systemctl mask ctrl-alt-del.target
 
 
-# seal the image
-aide --update
-mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+# The AIDE baseline is initialized separately on each clone after cloud-init.
 
 
 # write luks password to file
