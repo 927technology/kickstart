@@ -8,6 +8,7 @@ cat << EOF.aide > /etc/aide.conf
 @@define LOGDIR /var/log/aide
 
 database_in=file:@@{DBDIR}/aide.db.gz
+
 database_out=file:@@{DBDIR}/aide.db.new.gz
 
 gzip_dbout=yes
@@ -123,6 +124,15 @@ DATAONLY = ftype+p+l+n+u+g+s+acl+selinux+xattrs+sha256
 /etc/audit        NORMAL
 /etc/libaudit.conf$ NORMAL
 /etc/aide.conf$   NORMAL
+
+# Explicit audit-tool entries for integrity monitoring and SCAP.
+/usr/sbin/auditctl p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/auditd p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/ausearch p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/aureport p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/autrace p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/augenrules p+i+n+u+g+s+b+acl+xattrs+sha512
+/usr/sbin/rsyslogd p+i+n+u+g+s+b+acl+xattrs+sha512
 
 /etc/rsyslog.conf$ NORMAL
 /etc/rsyslog.d    NORMAL
@@ -298,12 +308,8 @@ done
 printf '%s\n' '-e 2' > /etc/audit/rules.d/99-927-finalize.rules
 chmod 0600 /etc/audit/rules.d/99-927-finalize.rules
 
-# AIDE monitors the audit utilities and creates a fresh baseline for each clone.
+# AIDE creates a fresh baseline for each clone.
 install -d -m 0750 /etc/aide.d
-cat <<'EOF.aide-policy' > /etc/aide.d/927-audit.conf
-/usr/sbin/(auditctl|auditd|ausearch|aureport|autrace|augenrules)$ p+i+n+u+g+s+b+acl+xattrs+sha512
-EOF.aide-policy
-chmod 0600 /etc/aide.d/927-audit.conf
 
 install -d -m 0700 /var/lib/aide /var/log/aide
 cat <<'EOF.aide-init' > /usr/local/sbin/927-aide-init
@@ -494,10 +500,199 @@ chmod 700 /etc/cron.monthly
 chmod 700 /etc/cron.weekly
 chmod 600 /etc/crontab
 
+# System-wide shell startup files based on the Oracle Linux 9 image.
+cat <<'EOF.profile' > /etc/profile
+# /etc/profile
+
+# System wide environment and startup programs, for login setup
+# Functions and aliases go in /etc/bashrc
+
+# It's NOT a good idea to change this file unless you know what you
+# are doing. It's much better to create a custom.sh shell script in
+# /etc/profile.d/ to make custom changes to your environment, as this
+# will prevent the need for merging in future updates.
+
+pathmunge () {
+    case ":${PATH}:" in
+        *:"$1":*)
+            ;;
+        *)
+            if [ "$2" = "after" ] ; then
+                PATH=$PATH:$1
+            else
+                PATH=$1:$PATH
+            fi
+    esac
+}
+
+
+if [ -x /usr/bin/id ]; then
+    if [ -z "$EUID" ]; then
+        # ksh workaround
+        EUID=`/usr/bin/id -u`
+        UID=`/usr/bin/id -ru`
+    fi
+    USER="`/usr/bin/id -un`"
+    LOGNAME=$USER
+    MAIL="/var/spool/mail/$USER"
+fi
+
+# Path manipulation
+if [ "$EUID" = "0" ]; then
+    pathmunge /usr/sbin
+    pathmunge /usr/local/sbin
+else
+    pathmunge /usr/local/sbin after
+    pathmunge /usr/sbin after
+fi
+
+HOSTNAME=$(/usr/bin/hostnamectl --transient 2>/dev/null) || \
+HOSTNAME=$(/usr/bin/hostname 2>/dev/null) || \
+HOSTNAME=$(/usr/bin/uname -n)
+
+HISTSIZE=1000
+if [ "$HISTCONTROL" = "ignorespace" ] ; then
+    export HISTCONTROL=ignoreboth
+else
+    export HISTCONTROL=ignoredups
+fi
+
+export PATH USER LOGNAME MAIL HOSTNAME HISTSIZE HISTCONTROL
+
+for i in /etc/profile.d/*.sh /etc/profile.d/sh.local ; do
+    if [ -r "$i" ]; then
+        if [ "${-#*i}" != "$-" ]; then
+            . "$i"
+        else
+            . "$i" >/dev/null
+        fi
+    fi
+done
+
+unset i
+unset -f pathmunge
+
+if [ -n "${BASH_VERSION-}" ] ; then
+        if [ -f /etc/bashrc ] ; then
+                # Bash login shells run only /etc/profile
+                # Bash non-login shells run only /etc/bashrc
+                # Check for double sourcing is done in /etc/bashrc.
+                . /etc/bashrc
+       fi
+fi
+
+# Apply the system default after sourcing shell startup files.
+umask 077
+EOF.profile
+chmod 0644 /etc/profile
+
+cat <<'EOF.bashrc' > /etc/bashrc
+# /etc/bashrc
+
+# System wide functions and aliases
+# Environment stuff goes in /etc/profile
+
+# It's NOT a good idea to change this file unless you know what you
+# are doing. It's much better to create a custom.sh shell script in
+# /etc/profile.d/ to make custom changes to your environment, as this
+# will prevent the need for merging in future updates.
+
+# Prevent doublesourcing
+if [ -z "$BASHRCSOURCED" ]; then
+  BASHRCSOURCED="Y"
+
+  # are we an interactive shell?
+  if [ "$PS1" ]; then
+    if [ -z "$PROMPT_COMMAND" ]; then
+      case $TERM in
+      xterm*|vte*)
+        if [ -e /etc/sysconfig/bash-prompt-xterm ]; then
+            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-xterm
+        else
+            PROMPT_COMMAND='printf "\033]0;%s@%s:%s\007" "${USER}" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"'
+        fi
+        ;;
+      screen*)
+        if [ -e /etc/sysconfig/bash-prompt-screen ]; then
+            PROMPT_COMMAND=/etc/sysconfig/bash-prompt-screen
+        else
+            PROMPT_COMMAND='printf "\033k%s@%s:%s\033\\" "${USER}" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"'
+        fi
+        ;;
+      *)
+        [ -e /etc/sysconfig/bash-prompt-default ] && PROMPT_COMMAND=/etc/sysconfig/bash-prompt-default
+        ;;
+      esac
+    fi
+    # Turn on parallel history
+    shopt -s histappend
+    history -a
+    # Turn on checkwinsize
+    shopt -s checkwinsize
+    [ "$PS1" = "\\s-\\v\\\$ " ] && PS1="[\u@\h \W]\\$ "
+    # You might want to have e.g. tty in prompt (e.g. more virtual machines)
+    # and console windows
+    # If you want to do so, just add e.g.
+    # if [ "$PS1" ]; then
+    #   PS1="[\u@\h:\l \W]\\$ "
+    # fi
+    # to your custom modification shell script in /etc/profile.d/ directory
+  fi
+
+  if ! shopt -q login_shell ; then # We're not a login shell
+    # Need to redefine pathmunge, it gets undefined at the end of /etc/profile
+    pathmunge () {
+        case ":${PATH}:" in
+            *:"$1":*)
+                ;;
+            *)
+                if [ "$2" = "after" ] ; then
+                    PATH=$PATH:$1
+                else
+                    PATH=$1:$PATH
+                fi
+        esac
+    }
+
+    # Apply the system default for non-login Bash shells.
+    umask 077
+
+    SHELL=/bin/bash
+    # Only display echos from profile.d scripts if we are no login shell
+    # and interactive - otherwise just process them to set envvars
+    for i in /etc/profile.d/*.sh; do
+        if [ -r "$i" ]; then
+            if [ "$PS1" ]; then
+                . "$i"
+            else
+                . "$i" >/dev/null
+            fi
+        fi
+    done
+
+    unset i
+    unset -f pathmunge
+  fi
+
+fi
+# vim:ts=4:sw=4
+EOF.bashrc
+chmod 0644 /etc/bashrc
+
+cat <<'EOF.tmout' > /etc/profile.d/927-tmout.sh
+# End idle interactive Bash sessions after 15 minutes.
+if [ -n "${BASH_VERSION-}" ]; then
+  if ! declare -p TMOUT 2>/dev/null | grep -q '^declare -[^ ]*r'; then
+    declare -xr TMOUT=900
+  fi
+fi
+EOF.tmout
+chmod 0644 /etc/profile.d/927-tmout.sh
+
 # logindefs
 cat << EOF.logindefs > /etc/login.defs
 MAIL_DIR                                /var/spool/mail
-UMASK                                   022
+UMASK                                   077
 HOME_MODE                               0700
 PASS_MAX_DAYS                           60
 PASS_MIN_DAYS                           1
@@ -626,6 +821,14 @@ passphrase_file=/usr/local/etc/927/luks/dev_sda2
 
 clevis luks bind -y -k "${passphrase_file}" \
   -d "${luks_device}" tpm2 '{}'
+
+# Carry installer FIPS mode into the installed boot entries and initramfs.
+if grep -qw 'fips=1' /proc/cmdline; then
+  cat <<'EOF.dracut-fips' > /etc/dracut.conf.d/40-927-fips.conf
+add_dracutmodules+=" fips clevis clevis-pin-tpm2 "
+EOF.dracut-fips
+  grubby --update-kernel=ALL --args="fips=1"
+fi
 
 dracut -fv --regenerate-all
 clevis luks list -d "${luks_device}"

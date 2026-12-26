@@ -10,10 +10,13 @@ clevis-pin-tpm2
 cloud-init
 cloud-utils-growpart
 crypto-policies
+crypto-policies-scripts
+dracut
 fapolicyd
 firewalld
 -ftp
 gnutls-utils
+grubby
 -iprutils
 libreswan
 -nfs-utils
