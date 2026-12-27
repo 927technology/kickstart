@@ -974,7 +974,7 @@ rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 # Systemd
 # Vulnerability IDs: V-271742, V-271751, V-271752
 
-systemctl mask debug-shell.service ctrl-alt-del.target
+systemctl mask --force debug-shell.service ctrl-alt-del.target
 
 # systemd
 cat << 'EOF.systemd-system' > /etc/systemd/system.conf
