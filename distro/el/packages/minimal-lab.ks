@@ -31,6 +31,7 @@ policycoreutils-python-utils
 qemu-guest-agent
 rng-tools
 rsyslog
+rsyslog-gnutls
 scap-security-guide
 -sendmail
 sssd

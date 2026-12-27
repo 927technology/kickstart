@@ -569,12 +569,31 @@ blacklist usb-storage
 EOF.uncommon-protocols
 chmod 0644 /etc/modprobe.d/927-uncommon-protocols.conf
 
+# grub
+# V-271451 V-271735
+cat << 'EOF.grub' > /etc/default/grub
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="$(sed 's, release .*$,,g' /etc/system-release)"
+GRUB_DEFAULT=saved
+GRUB_DISABLE_SUBMENU=true
+GRUB_TERMINAL="serial console"
+GRUB_SERIAL_COMMAND="serial --speed=115200"
+GRUB_CMDLINE_LINUX="crashkernel=1G-64G:448M,64G-:512M boot=UUID=4aa33a9c-ce12-4230-b3ed-f87077653327 resume=/dev/mapper/system-swap rd.luks.uuid=luks-90d83417-1a21-43d2-811e-f7c56182813e rd.lvm.lv=system/root rd.lvm.lv=system/swap console=ttyS0,115200 fips=1 pti=on vsyscall=none page_poison=1 slub_debug=P"
+GRUB_DISABLE_RECOVERY="true"
+GRUB_ENABLE_BLSCFG=true
+EOF.grub
+
+sed -i 's/\(set superusers=\).*/\1"9grub"/g' /etc/grub.d/01_users
+export superusers
+
+grubby --update-kernel=ALL --args="pti=on vsyscall=none page_poison=1 slub_debug=P"
 
 # Kernel sysctl
-# Vulnerability IDs: V-271745, V-271746, V-271749, V-271761, V-271865, V-271866, V-271867, V-271868, V-271870, V-271871, V-271872, V-271873, V-271874, V-271877, V-271879, V-271880, V-271881, V-271883, V-271884
+# Vulnerability IDs: V-271745, V-271746, V-271749, V-271761, V-271865, V-271866, V-271867, V-271868, V-271870, V-271871, V-271872, V-271873, V-271874, V-271877, V-271879, V-271880, V-271881, V-271883, V-271884, V-271728, V-271766, V-271768, V-271768
 
 # Persistent hardening for minimal-lab guests that do not route traffic.
 cat << 'EOF.sysctl' > /etc/sysctl.d/99-927-stig.conf
+net.ipv4.conf.all.forwarding = 0
 net.ipv4.conf.all.accept_source_route = 0
 net.ipv4.conf.default.accept_source_route = 0
 net.ipv4.ip_forward = 0
@@ -594,6 +613,10 @@ kernel.dmesg_restrict = 1
 kernel.perf_event_paranoid = 2
 kernel.yama.ptrace_scope = 1
 kernel.randomize_va_space = 2
+kernel.core_pattern = |/bin/false
+kernel.kexec_load_disabled = 1
+net.core.bpf_jit_harden = 2
+user.max_user_namespaces = 0
 EOF.sysctl
 chmod 0644 /etc/sysctl.d/99-927-stig.conf
 
@@ -604,18 +627,20 @@ chmod 0644 /etc/sysctl.d/99-927-stig.conf
 # V-271455: 927 is not a U.S. Government system; see the STIG exception.
 cat << 'EOF.issue' > /etc/issue
 
- █████╗ ██████╗ ███████╗
-██╔══██╗╚════██╗╚════██║
-╚██████║ █████╔╝    ██╔╝
- ╚═══██║██╔═══╝    ██╔╝ 
- █████╔╝███████╗   ██║  
- ╚════╝ ╚══════╝   ╚═╝  
+   █████╗ ██████╗ ███████╗
+  ██╔══██╗╚════██╗╚════██║
+  ╚██████║ █████╔╝    ██╔╝
+   ╚═══██║██╔═══╝    ██╔╝ 
+   █████╔╝███████╗   ██║  
+   ╚════╝ ╚══════╝   ╚═╝  
                         
        927 TECHNOLOGY
 
-Authorized access only. Use of this system may be monitored and logged.
-Users should have no expectation of privacy when using this system.
-Unauthorized access or activity is prohibited.
+  Authorized access only. Use of this system may be monitored and logged.
+  Users should have no expectation of privacy when using this system.
+  Unauthorized access or activity is prohibited.
+
+
 EOF.issue
 
 
@@ -740,6 +765,17 @@ ocredit = -1
 retry = 3
 ucredit = -1
 EOF.pwquality
+
+
+# rootfiles
+# 
+cat << 'EOF.rootfiles' > /etc/tmpfiles.d/927.conf
+C /root/.bash_logout   600 root root - /usr/share/rootfiles/.bash_logout
+C /root/.bash_profile  600 root root - /usr/share/rootfiles/.bash_profile
+C /root/.bashrc        600 root root - /usr/share/rootfiles/.bashrc
+C /root/.cshrc         600 root root - /usr/share/rootfiles/.cshrc
+C /root/.tcshrc        600 root root - /usr/share/rootfiles/.tcshrc
+EOF.rootfiles
 
 
 # Shell environment
@@ -934,6 +970,12 @@ fi
 EOF.tmout
 chmod 0644 /etc/profile.d/927-tmout.sh
 
+# security
+# V-271753
+cat << 'EOF.security' > /etc/security/limits.conf
+* hard maxlogins 10
+EOF.security
+
 
 # SSH
 # Vulnerability IDs: V-271487 (open), V-271703, V-271704, V-271705, V-271706, V-271708, V-271709, V-271710, V-271711, V-271712, V-271713, V-271714, V-271715, V-271716, V-271718, V-271720, V-271721
@@ -981,9 +1023,45 @@ cat << 'EOF.systemd-system' > /etc/systemd/system.conf
 CtrlAltDelBurstAction=none
 EOF.systemd-system
 
+# users
+# V-271849 V-271782 V-271784 
+cat << 'EOF.useradd' >> /etc/default/useradd
+# useradd defaults file
+CREATE_MAIL_SPOOL=yes
+EXPIRE=
+GROUP=100
+HOME=/home
+INACTIVE=35
+SHELL=/bin/bash
+INACTIVE=-1
+SKEL=/etc/skel
+EOF.useradd
 
-# The AIDE baseline is initialized separately on each clone after cloud-init.
 
+for file in .bash_profile .bashrc .cshrc; do
+  chmod u-s,g-wxs,o"= /root/${file}
+  
+  for user in $( grep /etc/passwd /bin/bash$ | awk -f":" '{print $1}' ); do
+    chmod u-s,g-wxs,o= /home/${user}/${file}
+    chmod 0750 /home/${user}
+
+  done
+done
+
+
+
+
+# yum
+# V-271523
+cat << 'EOF.yum' > /etc/yum.conf
+[main]
+best=True
+clean_requirements_on_remove=True
+gpgcheck=1
+localpkg_gpgcheck = 1
+installonly_limit=3
+skip_if_unavailable=False
+EOF.yum
 
 # Template finalization
 # Vulnerability IDs: V-271454

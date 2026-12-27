@@ -107,3 +107,45 @@ these compliant or exempt without verification or an explicit exception.
 Remote log receiving is intentional on syslog-01; assess that role separately.
 The deferred audit and AIDE notification work remains open. Reconcile SSH
 banner finding V-271487 with the approved V-271455 exception separately.
+
+## User-designated not applicable: V-271610 CAC smart card driver
+
+- Finding: `V-271610` / `OL09-00-000940`; the STIG requires the CAC smart card
+  driver in the OpenSC configuration.
+- Decision: Chris designated this finding not applicable on 2026-12-26 because
+  smart cards are not in use in the 927 Oracle Linux 9 minimal-lab environment.
+- The published check does not explicitly state a smart-card non-use
+  exception; this is a documented local applicability decision, not an
+  automated pass or a claim that the STIG itself grants an exception.
+- Scope: 927 minimal-lab systems while smart card authentication is not used.
+  Reassess this decision if smart cards are introduced or the applicable STIG
+  guidance changes. The SCAP result remains unchanged in the original report.
+
+## Open: V-271854 remote audit-log server authentication
+
+- Finding: `V-271854` / `OL09-00-005015` requires authentication of the remote
+  logging server when audit logs are offloaded via rsyslog.
+- Owner: instance cloud-init configuration, as directed by Chris. The base
+  image does not supply an instance-specific remote logging destination or
+  its trust material.
+- Status: open. The current syslog cloud-init configures log reception; it does
+  not configure authenticated outbound audit-log transport. Do not treat this
+  assignment as an implemented or verified control.
+- Follow-up: configure the intended destination and certificate-based server
+  authentication and encrypted transport in the applicable instance profile;
+  verify the effective rsyslog configuration, certificate identity validation,
+  and delivery of audit events before closing the finding.
+
+## Open: V-271855 encrypted audit-log offloading
+
+- Finding: `V-271855` / `OL09-00-005020` requires encryption when rsyslog
+  transfers audit records to another system or medium.
+- Owner: instance cloud-init configuration, as directed by Chris, alongside
+  V-271854. The base image does not supply the instance-specific remote
+  logging destination or trust material.
+- Status: open. The current syslog cloud-init configures log reception; it does
+  not configure encrypted outbound audit-log transport. This assignment is not
+  evidence of an implemented or verified control.
+- Follow-up: configure encrypted rsyslog transport and the required trust
+  material in the applicable instance profile; verify the effective settings,
+  encrypted connection and delivery of audit events before closing the finding.
