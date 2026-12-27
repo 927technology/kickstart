@@ -1039,16 +1039,21 @@ EOF.useradd
 
 
 for file in .bash_profile .bashrc .cshrc; do
-  chmod u-s,g-wxs,o"= /root/${file}
-  
-  for user in $( grep /etc/passwd /bin/bash$ | awk -f":" '{print $1}' ); do
-    chmod u-s,g-wxs,o= /home/${user}/${file}
-    chmod 0750 /home/${user}
-
-  done
+  if [[ -f /root/${file} ]]; then
+    chmod u-s,g-wxs,o= "/root/${file}"
+  fi
 done
 
-
+for home_dir in /home/*; do
+  if [[ -d ${home_dir} ]]; then
+    chmod 0750 "${home_dir}"
+    for file in .bash_profile .bashrc .cshrc; do
+      if [[ -f ${home_dir}/${file} ]]; then
+        chmod u-s,g-wxs,o= "${home_dir}/${file}"
+      fi
+    done
+  fi
+done
 
 
 # yum
