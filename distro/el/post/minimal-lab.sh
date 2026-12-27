@@ -1044,14 +1044,11 @@ for file in .bash_profile .bashrc .cshrc; do
   fi
 done
 
-for home_dir in /home/*; do
-  if [[ -d ${home_dir} ]]; then
-    chmod 0750 "${home_dir}"
-    for file in .bash_profile .bashrc .cshrc; do
-      if [[ -f ${home_dir}/${file} ]]; then
-        chmod u-s,g-wxs,o= "${home_dir}/${file}"
-      fi
-    done
+# Restrict shell initialization files before they are copied to new homes.
+for file in .bash_login .bash_logout .bash_profile .bashrc .cshrc .kshrc \
+  .login .profile .tcshrc .zlogin .zprofile .zshenv .zshrc; do
+  if [[ -f /etc/skel/${file} && ! -L /etc/skel/${file} ]]; then
+    chmod 0600 "/etc/skel/${file}"
   fi
 done
 
