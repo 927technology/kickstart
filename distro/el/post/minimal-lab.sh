@@ -329,28 +329,129 @@ systemctl enable 927-aide-init.service 927-aide-check.timer
 
 
 # Audit
-# Vulnerability IDs: V-271527, V-271528, V-271564, V-271565, V-278952
+# Vulnerability IDs: V-271527, V-271528, V-271564, V-271565, V-278952, V-271536, V-271566, V-271540, V-271544, V-271546,
+# V-271547, V-271548, V-271551, V-271534, V-271552, V-278952, V-271528, V-271570, V-271590, V-271529, V-271530, V-271531
+# V-271532, V-271533, V-271597, V-271579, V-271580, V-271603, V-271601, V-271600, V-271599, V-271582
 
 # Audit rules are installed into the image; auditd loads them on first boot.
 install -m 0600 /usr/share/audit/sample-rules/10-base-config.rules /etc/audit/rules.d/10-927-base.rules
 install -m 0600 /usr/share/audit/sample-rules/30-stig.rules /etc/audit/rules.d/30-927-stig.rules
 
 cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
-# Audit privileged actions, kernel modules, file deletion and mount changes.
+-a always,exit -F arch=b32 -S execve -C uid!=euid -F euid=0 -k setuid
+-a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -k setuid
+-a always,exit -F arch=b32 -S execve -C gid!=egid -F egid=0 -k setgid
+-a always,exit -F arch=b64 -S execve -C gid!=egid -F egid=0 -k setgid
+-a always,exit -F arch=b32 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b32 -S fremovexattr -F auid=0 -F key=perm_mod
+-a always,exit -F arch=b64 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b64 -S fremovexattr -F auid=0 -F key=perm_mod
+-a always,exit -F arch=b32 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b32 -S fremovexattr -F auid=0 -F key=perm_mod
+-a always,exit -F arch=b64 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b64 -S fremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F key=modules
 -a always,exit -F arch=b32 -S init_module,finit_module,delete_module -F key=modules
 -a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
 -a always,exit -F arch=b32 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
 -a always,exit -F arch=b64 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
 -a always,exit -F arch=b32 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
+
+-a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/ssh-agent -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/ssh-agent -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+
+-a always,exit -F path=/usr/libexec/openssh/ssh-keysign -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/libexec/openssh/ssh-keysign -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+
+-a always,exit -F path=/usr/sbin/pam_timestamp_check -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/pam_timestamp_check -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/postdrop -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/postdrop -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/postqueue -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/postqueue -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/unix_chkpwd -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/unix_chkpwd -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/unix_update -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/unix_update -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/userhelper -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/userhelper -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+
+-w /etc/audit -p wa -k audit_config
+-w /etc/cron.d -p wa -k cron
+-w /etc/cron.d/ -p wa -k cronjobs
+-w /etc/cron.d/ -p wa -k cronjobs
+-w /etc/group -p wa -k audit_rules_usergroup_modification
+-w /etc/group -p wa -k audit_rules_usergroup_modification
+-w /etc/gshadow -p wa -k audit_rules_usergroup_modification
+-w /etc/gshadow -p wa -k audit_rules_usergroup_modification
+-w /etc/passwd -p wa -k audit_rules_usergroup_modification
+-w /etc/passwd -p wa -k audit_rules_usergroup_modification
+-w /etc/security/opasswd -p wa -k audit_rules_usergroup_modification
+-w /etc/security/opasswd -p wa -k audit_rules_usergroup_modification
+-w /etc/shadow -p wa -k audit_rules_usergroup_modification
+-w /etc/shadow -p wa -k audit_rules_usergroup_modification
 -w /etc/sudoers -p wa -k scope
 -w /etc/sudoers.d -p wa -k scope
--w /etc/cron.d -p wa -k cron
+-w /etc/sudoers.d/ -p wa -k actions
+-w /etc/sudoers.d/ -p wa -k actions
 -w /var/spool/cron -p wa -k cron
--w /etc/audit -p wa -k audit_config
+
 --loginuid-immutable
+-f 2
 EOF.auditd
 chmod 0600 /etc/audit/rules.d/90-927-stig.rules
+
+cat << 'EOF.audit' >> /etc/audit/auditd.conf
+local_events = yes
+write_logs = yes
+log_file = /var/log/audit/audit.log
+log_group = root
+log_format = ENRICHED
+flush = INCREMENTAL_ASYNC
+freq = 100
+max_log_file = 8
+num_logs = 5
+priority_boost = 4
+name_format = fqd
+##name = mydomain
+max_log_file_action = ROTATE
+space_left = 25
+space_left_action = single
+verify_email = yes
+action_mail_acct = root
+admin_space_left = 5
+admin_space_left_action = single
+disk_full_action = single
+disk_error_action = single
+use_libwrap = yes
+##tcp_listen_port = 60
+tcp_listen_queue = 5
+tcp_max_per_addr = 1
+##tcp_client_ports = 1024-65535
+tcp_client_max_idle = 0
+transport = TCP
+krb5_principal = auditd
+##krb5_key_file = /etc/audit/audit.key
+distribute_network = no
+q_depth = 2000
+overflow_action = SYSLOG
+max_restarts = 10
+plugin_dir = /etc/audit/plugins.d
+end_of_event_timeout = 2
+EOF.audit
+
+cat << 'EOF.audit-syslog' > /etc/audit/plugins.d/syslog.conf
+active = yes
+direction = out
+path = /sbin/audisp-syslog
+type = always 
+args = LOG_INFO
+format = string
+EOF.audit-syslog
 
 # Watch installed privileged programs used for account and system administration.
 for audit_command in /usr/bin/sudo /usr/bin/sudoedit /usr/bin/su /usr/bin/passwd \
@@ -471,21 +572,34 @@ authselect select custom/927_stig with-faillock without-nullok with-pwhistory --
 
 
 # Chrony
-# Vulnerability IDs: None identified
+# Vulnerability IDs: V-271697, V-271697, V-271699
 
 # Keep cloned systems synchronized with publicly available NTP servers.
 cat << 'EOF.chrony' > /etc/chrony.conf
-pool 2.pool.ntp.org iburst
+cmdport 0
+# pool 2.pool.ntp.org iburst
+server 2.pool.ntp.org iburst maxpoll 16
 sourcedir /run/chrony-dhcp
 driftfile /var/lib/chrony/drift
 makestep 1.0 3
 rtcsync
+port 0
 keyfile /etc/chrony.keys
 ntsdumpdir /var/lib/chrony
 leapsectz right/UTC
 logdir /var/log/chrony
 EOF.chrony
 
+
+mkdir -p /etc/systemd/system/chrony-wait.service.d
+
+cat << 'EOF.chrony-wait' > /etc/systemd/system/chrony-wait.service.d/927-local-socket.conf
+[Service]
+ExecStart=
+ExecStart=/usr/bin/chronyc -h /run/chrony/chronyd.sock waitsync 0 0.1 0.0 1
+RestrictAddressFamilies=
+RestrictAddressFamilies=AF_UNIX
+EOF.chrony-wait
 
 # Cloud-init and QEMU guest agent
 # Vulnerability IDs: None identified
@@ -570,23 +684,22 @@ EOF.uncommon-protocols
 chmod 0644 /etc/modprobe.d/927-uncommon-protocols.conf
 
 # grub
-# V-271451 V-271735
+# V-271451, V-271735, V-271577, V-271592
 cat << 'EOF.grub' > /etc/default/grub
 GRUB_TIMEOUT=5
 GRUB_DISTRIBUTOR="$(sed 's, release .*$,,g' /etc/system-release)"
 GRUB_DEFAULT=saved
 GRUB_DISABLE_SUBMENU=true
-GRUB_TERMINAL="serial console"
+GRUB_TERMINAL="serial console"V-271592
 GRUB_SERIAL_COMMAND="serial --speed=115200"
-GRUB_CMDLINE_LINUX="crashkernel=1G-64G:448M,64G-:512M boot=UUID=4aa33a9c-ce12-4230-b3ed-f87077653327 resume=/dev/mapper/system-swap rd.luks.uuid=luks-90d83417-1a21-43d2-811e-f7c56182813e rd.lvm.lv=system/root rd.lvm.lv=system/swap console=ttyS0,115200 fips=1 pti=on vsyscall=none page_poison=1 slub_debug=P"
+GRUB_CMDLINE_LINUX="crashkernel=1G-64G:448M,64G-:512M boot=UUID=4aa33a9c-ce12-4230-b3ed-f87077653327 resume=/dev/mapper/system-swap rd.luks.uuid=luks-90d83417-1a21-43d2-811e-f7c56182813e rd.lvm.lv=system/root rd.lvm.lv=system/swap console=ttyS0,115200 fips=1 pti=on vsyscall=none page_poison=1 slub_debug=P audit=1 audit_backlog_limit=8192"
 GRUB_DISABLE_RECOVERY="true"
 GRUB_ENABLE_BLSCFG=true
 EOF.grub
 
 sed -i 's/\(set superusers=\).*/\1"9grub"/g' /etc/grub.d/01_users
-export superusers
-
-grubby --update-kernel=ALL --args="pti=on vsyscall=none page_poison=1 slub_debug=P"
+sed -i 's/^\([[:space:]]*password_pbkdf2[[:space:]]\+\)root\([[:space:]]\)/\19grub\2/' /etc/grub.d/01_users
+grubby --update-kernel=ALL --args="pti=on vsyscall=none page_poison=1 slub_debug=P audit=1 audit_backlog_limit=8192"
 
 # Kernel sysctl
 # Vulnerability IDs: V-271745, V-271746, V-271749, V-271761, V-271865, V-271866, V-271867, V-271868, V-271870, V-271871, V-271872, V-271873, V-271874, V-271877, V-271879, V-271880, V-271881, V-271883, V-271884, V-271728, V-271766, V-271768, V-271768
@@ -1052,6 +1165,32 @@ for file in .bash_login .bash_logout .bash_profile .bashrc .cshrc .kshrc \
   fi
 done
 
+# sudo
+# V-284946
+cat << 'EOF.sudoers' > /etc/sudoers.d/sysadmin
+%wheel ALL=(ALL) TYPE=sysadm_t ROLE=sysadm_r ALL
+EOF.sudoers
+
+# usbguard
+# V-271700
+cat << 'EOF.usbguard' > /etc/usbguard/usbguard-daemon.conf
+RuleFile=/etc/usbguard/rules.conf
+RuleFolder=/etc/usbguard/rules.d/
+ImplicitPolicyTarget=block
+PresentDevicePolicy=apply-policy
+PresentControllerPolicy=keep
+InsertedDevicePolicy=apply-policy
+RestoreControllerDeviceState=false
+DeviceManagerBackend=uevent
+IPCAllowedUsers=root
+IPCAllowedGroups=wheel
+IPCAccessControlFiles=/etc/usbguard/IPCAccessControl.d/
+DeviceRulesWithPort=false
+AuditBackend=LinuxAudit
+AuditFilePath=/var/log/usbguard/usbguard-audit.log
+EOF.usbguard
+
+usbguard generate-policy --no-hash > /etc/usbguard/rules.conf
 
 # yum
 # V-271523

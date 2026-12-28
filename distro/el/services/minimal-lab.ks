@@ -1,1 +1,1 @@
-services --disabled=debug-shell,kdump --enabled=auditd,chronyd,fapolicyd,firewalld,rsyslog,systemd-journald
+services --disabled=debug-shell,kdump --enabled=auditd,chronyd,fapolicyd,firewalld,rsyslog,systemd-journald,usbguard

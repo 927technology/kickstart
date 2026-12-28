@@ -149,3 +149,20 @@ banner finding V-271487 with the approved V-271455 exception separately.
 - Follow-up: configure encrypted rsyslog transport and the required trust
   material in the applicable instance profile; verify the effective settings,
   encrypted connection and delivery of audit events before closing the finding.
+
+## Open: SSSD configuration through cloud-init
+
+The 2026-12-27 syslog-01 STIG scan reported these four SSSD checks as failed:
+
+- `V-271494`: enable the SSSD service (`service_sssd_enabled`).
+- `V-271608`: certificate status checking (`sssd_certificate_verification`).
+- `V-271606`: certificate mapping (`sssd_enable_certmap`).
+- `V-271607`: smart card support (`sssd_enable_smartcards`).
+
+Chris assigned these findings to future instance cloud-init configuration.
+They remain open; no SSSD configuration has been implemented or validated by
+this assignment. Assess applicability and the identity-provider, certificate,
+and smart-card requirements for each instance before implementation. The
+V-271610 local applicability decision does not automatically change these
+four findings or their SCAP results. Verify configuration and rescan before
+closing them.
