@@ -620,7 +620,7 @@ space_left_action = email
 verify_email = yes
 action_mail_acct = root
 admin_space_left = 5%
-admin_space_left_action = SUSPEND
+admin_space_left_action = single
 disk_full_action = single
 disk_error_action = single
 use_libwrap = yes
@@ -768,7 +768,7 @@ authselect select custom/927_stig with-faillock without-nullok with-pwhistory --
 
 
 # Chrony
-# Vulnerability IDs: V-271697, V-271697, V-271699
+# Vulnerability IDs: V-271697, V-271697, V-271699, V-271698
 
 # Keep cloned systems synchronized with publicly available NTP servers.
 cat << 'EOF.chrony' > /etc/chrony.conf
@@ -786,6 +786,55 @@ leapsectz right/UTC
 logdir /var/log/chrony
 EOF.chrony
 
+cat << 'EOF.chrony-systemd' > /usr/lib/systemd/system/chrony-wait.service
+[Unit]
+Description=Wait for chrony to synchronize system clock
+Documentation=man:chronyc(1)
+After=chronyd.service
+Requires=chronyd.service
+Before=time-sync.target
+Wants=time-sync.target
+
+[Service]
+Type=oneshot
+# Wait for chronyd to update the clock and the remaining
+# correction to be less than 0.1 seconds
+ExecStart=/usr/bin/chronyc waitsync 0 0.1 0.0 1
+# Wait for at most 3 minutes
+TimeoutStartSec=180
+RemainAfterExit=yes
+StandardOutput=null
+
+CapabilityBoundingSet=
+DevicePolicy=closed
+#DynamicUser=yes
+IPAddressAllow=localhost
+IPAddressDeny=any
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0777
+
+[Install]
+WantedBy=multi-user.target
+EOF.chrony-systemd
+
 
 mkdir -p /etc/systemd/system/chrony-wait.service.d
 
@@ -796,6 +845,9 @@ ExecStart=/usr/bin/chronyc -h /run/chrony/chronyd.sock waitsync 0 0.1 0.0 1
 RestrictAddressFamilies=
 RestrictAddressFamilies=AF_UNIX
 EOF.chrony-wait
+
+systemctl --daemon-reload
+
 
 # Cloud-init and QEMU guest agent
 # Vulnerability IDs: None identified
@@ -895,6 +947,8 @@ EOF.grub
 
 sed -i 's/\(set superusers=\).*/\1"9grub"/g' /etc/grub.d/01_users
 sed -i 's/^\([[:space:]]*password_pbkdf2[[:space:]]\+\)root\([[:space:]]\)/\19grub\2/' /etc/grub.d/01_users
+sed -i 's/\(set superusers=\).*/\1"9grub"/g' /boot/grub2/grub.cfg
+sed -i 's/^\([[:space:]]*password_pbkdf2[[:space:]]\+\)root\([[:space:]]\)/\19grub\2/' /boot/grub2/grub.cfg
 grubby --update-kernel=ALL --args="pti=on vsyscall=none page_poison=1 slub_debug=P audit=1 audit_backlog_limit=8192"
 
 # Kernel sysctl
@@ -1286,8 +1340,12 @@ cat << 'EOF.security' > /etc/security/limits.conf
 EOF.security
 
 
+# rysylog
+# V271851
+echo "auth.*;authpriv.* /var/log/secure daemon.* /var/log/messages" >> /etc/rsyslog.conf
+
 # SSH
-# Vulnerability IDs: V-271487 (open), V-271703, V-271704, V-271705, V-271706, V-271708, V-271709, V-271710, V-271711, V-271712, V-271713, V-271714, V-271715, V-271716, V-271718, V-271720, V-271721
+# Vulnerability IDs: V-271487 (open), V-271703, V-271704, V-271705, V-271706, V-271708, V-271709, V-271710, V-271711, V-271712, V-271713, V-271714, V-271715, V-271716, V-271718, V-271720, V-271721, V-271713, V-271704
 
 # Display the same 927 notice before SSH authentication.
 cp /etc/issue /etc/issue.net
@@ -1299,8 +1357,8 @@ chmod 0644 /etc/issue /etc/issue.net
 # Explicit SSH defaults; role-specific configuration must preserve these controls.
 cat << 'EOF.sshd' > /etc/ssh/sshd_config.d/00-927-stig.conf
 Banner /etc/issue.net
-ClientAliveCountMax 360
-ClientAliveInterval 600
+ClientAliveCountMax 180
+ClientAliveInterval 1
 GSSAPIAuthentication no
 HostbasedAuthentication no
 IgnoreRhosts yes
@@ -1318,6 +1376,11 @@ X11Forwarding no
 X11UseLocalhost yes
 EOF.sshd
 chmod 0600 /etc/ssh/sshd_config.d/00-927-stig.conf
+
+# remove x11forward from redhat config
+sed 's/X11Forwarding yes/X11Forwarding no/g' /etc/ssh/sshd_config.d/ 50-redhat.conf
+sed 's/GSSAPIAuthentication yes/GSSAPIAuthentication no/g' /etc/ssh/sshd_config.d/ 50-redhat.conf
+
 
 # Each clone must generate its own SSH host keys on first boot.
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
@@ -1363,10 +1426,33 @@ for file in .bash_login .bash_logout .bash_profile .bashrc .cshrc .kshrc \
 done
 
 # sudo
-# V-284946
-cat << 'EOF.sudoers' > /etc/sudoers.d/sysadmin
-%wheel ALL=(ALL) TYPE=sysadm_t ROLE=sysadm_r ALL
+#v-271722
+cat << 'EOF.sudoers' > /etc/sudoers
+Defaults    !visiblepw
+Defaults    !rootpw
+Defaults    !runaspw
+Defaults    !targetpw
+Defaults    always_set_home
+Defaults    match_group_by_gid
+Defaults    always_query_group_plugin
+Defaults    env_reset
+Defaults    env_keep =  "COLORS DISPLAY HOSTNAME HISTSIZE KDEDIR LS_COLORS"
+Defaults    env_keep += "MAIL PS1 PS2 QTDIR USERNAME LANG LC_ADDRESS LC_CTYPE"
+Defaults    env_keep += "LC_COLLATE LC_IDENTIFICATION LC_MEASUREMENT LC_MESSAGES"
+Defaults    env_keep += "LC_MONETARY LC_NAME LC_NUMERIC LC_PAPER LC_TELEPHONE"
+Defaults    env_keep += "LC_TIME LC_ALL LANGUAGE LINGUAS _XKB_CHARSET XAUTHORITY"
+Defaults    secure_path = /sbin:/bin:/usr/sbin:/usr/bin
+Defaults    timestamp_tieout = 5
+
+root	  ALL=(ALL) ALL
+%wheel	ALL=(ALL) ALL
 EOF.sudoers
+
+
+# V-284946
+cat << 'EOF.sudoers-sysadmin' > /etc/sudoers.d/sysadmin
+%wheel  ALL=(ALL)       TYPE=sysadm_t ROLE=sysadm_r   ALL
+EOF.sudoers-sysadmin
 
 # usbguard
 # V-271700
