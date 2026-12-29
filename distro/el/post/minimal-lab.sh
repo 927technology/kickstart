@@ -330,9 +330,10 @@ systemctl enable 927-aide-init.service 927-aide-check.timer
 
 # Audit
 # Vulnerability IDs: V-271527, V-271528, V-271564, V-271565, V-278952, V-271536, V-271566, V-271540, V-271544, V-271546,
-# V-271547, V-271548, V-271551, V-271534, V-271552, V-278952, V-271528, V-271570, V-271590, V-271529, V-271530, V-271531
-# V-271532, V-271533, V-271597, V-271579, V-271580, V-271603, V-271601, V-271600, V-271599, V-271582, V-271536, V-271536
-# V-271536, V-271536, V-271536, V-271540, V-271571, V-271565, V-27156
+# V-271547, V-271548, V-271551, V-271534, V-271552, V-278952, V-271528, V-271570, V-271590, V-271529, V-271530, V-271531,
+# V-271532, V-271533, V-271597, V-271579, V-271580, V-271603, V-271601, V-271600, V-271599, V-271582, V-271536, V-271536,
+# V-271536, V-271536, V-271536, V-271540, V-271571, V-271565, V-27156, V-271560, V-271539, V-271538, V-271557, V-271558, 
+# V-271559
 
 # Audit rules are installed into the image; auditd loads them on first boot.
 install -m 0600 /usr/share/audit/sample-rules/10-base-config.rules /etc/audit/rules.d/10-927-base.rules
@@ -378,26 +379,26 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b64 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
 -a always,exit -F arch=b32 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
 -a always,exit -F arch=b32 -S removexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S removexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S removexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b64 -S removexattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S removexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S removexattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S removexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S removexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
 -a always,exit -F arch=b32 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S setxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b64 -S setxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b32 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
 
+-a always,exit -F path=/usr/bin/chacl -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/chacl -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/chcon -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/chcon -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/setfacl -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/bin/setfacl -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/ssh-agent -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/ssh-agent -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 
@@ -410,6 +411,12 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F path=/usr/sbin/postdrop -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/sbin/postqueue -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/sbin/postqueue -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/semanage -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/semanage -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/setsebool -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/setsebool -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/setfiles -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+-a always,exit -F path=/usr/sbin/setfiles -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/sbin/unix_chkpwd -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/sbin/unix_chkpwd -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/sbin/unix_update -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
@@ -1140,13 +1147,14 @@ EOF.security
 # Display the same 927 notice before SSH authentication.
 cp /etc/issue /etc/issue.net
 chmod 0644 /etc/issue /etc/issue.net
-mkdir -p /etc/ssh/sshd_config.d
-printf '%s\n' 'Banner /etc/issue.net' > /etc/ssh/sshd_config.d/01-banner.conf
-chmod 0644 /etc/ssh/sshd_config.d/01-banner.conf
+# mkdir -p /etc/ssh/sshd_config.d
+# printf '%s\n' 'Banner /etc/issue.net' > /etc/ssh/sshd_config.d/01-banner.conf
+# chmod 0644 /etc/ssh/sshd_config.d/01-banner.conf
 
 # Explicit SSH defaults; role-specific configuration must preserve these controls.
 cat << 'EOF.sshd' > /etc/ssh/sshd_config.d/00-927-stig.conf
-ClientAliveCountMax 0
+Banner /etc/issue.net
+ClientAliveCountMax 360
 ClientAliveInterval 600
 GSSAPIAuthentication no
 HostbasedAuthentication no
