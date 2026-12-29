@@ -497,7 +497,6 @@ cat << 'EOF.audit-rules' > /etc/audit/audit.rules
 -a always,exit -F arch=b32 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr,lsetxattr,fsetxattr,removexattr,lremovexattr,fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S unlink,unlinkat,rename,renameat -F auid>=1000 -F auid!=unset -F key=delete
--a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat -F auid>=1000 -F auid!=unset -F key=delete
 -a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
 -a always,exit -F arch=b32 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S setxattr -F auid=0 -F key=perm_mod
@@ -1462,7 +1461,7 @@ Defaults    !visiblepw
 Defaults    !rootpw
 Defaults    !runaspw
 Defaults    !targetpw
-Defaults    timestamp_tmieout = 5
+Defaults    timestamp_timeout = 5
 
 %wheel  ALL=(ALL)       TYPE=sysadm_t ROLE=sysadm_r   ALL
 EOF.sudoers-sysadmin
