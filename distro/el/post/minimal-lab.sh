@@ -1378,8 +1378,8 @@ EOF.sshd
 chmod 0600 /etc/ssh/sshd_config.d/00-927-stig.conf
 
 # remove x11forward from redhat config
-sed 's/X11Forwarding yes/X11Forwarding no/g' /etc/ssh/sshd_config.d/50-redhat.conf
-sed 's/GSSAPIAuthentication yes/GSSAPIAuthentication no/g' /etc/ssh/sshd_config.d/50-redhat.conf
+sed -i 's/X11Forwarding yes/X11Forwarding no/g' /etc/ssh/sshd_config.d/50-redhat.conf
+sed -i 's/GSSAPIAuthentication yes/GSSAPIAuthentication no/g' /etc/ssh/sshd_config.d/50-redhat.conf
 
 # Each clone must generate its own SSH host keys on first boot.
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
