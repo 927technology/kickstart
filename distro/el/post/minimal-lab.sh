@@ -846,7 +846,7 @@ RestrictAddressFamilies=
 RestrictAddressFamilies=AF_UNIX
 EOF.chrony-wait
 
-systemctl --daemon-reload
+systemctl daemon-reload
 
 
 # Cloud-init and QEMU guest agent
