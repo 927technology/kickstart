@@ -1147,10 +1147,6 @@ module(load="imjournal"             # provides access to the systemd journal
        FileCreateMode="0644" # Set the access permissions for the state file
        StateFile="imjournal.state") # File to store the position in the journal
 include(file="/etc/rsyslog.d/*.conf" mode="optional")
-module(load="imudp") # needs to be done just once
-input(type="imudp" port="514")
-module(load="imtcp") # needs to be done just once
-input(type="imtcp" port="514")
 
 *.info;mail.none;authpriv.none;cron.none action(type="omfile" file="/var/log/messages")
 authpriv.* action(type="omfile" file="/var/log/secure")
