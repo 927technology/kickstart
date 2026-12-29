@@ -354,7 +354,6 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F 
@@ -795,8 +794,7 @@ Wants=time-sync.target
 Type=oneshot
 # Wait for chronyd to update the clock and the remaining
 # correction to be less than 0.1 seconds
-# ExecStart=/usr/bin/chronyc waitsync 0 0.1 0.0 1
-ExecStart=/usr/bin/chronyc
+ExecStart=/usr/bin/chronyc waitsync 0 0.1 0.0 1
 # Wait for at most 3 minutes
 TimeoutStartSec=180
 RemainAfterExit=yes
@@ -1472,6 +1470,9 @@ Defaults    !rootpw
 Defaults    !runaspw
 Defaults    !targetpw
 EOF.sudoers-cloud_init
+
+chmod 0440 /etc/sudoers.d/90-cloud-init-users
+
 
 # usbguard
 # V-271700
