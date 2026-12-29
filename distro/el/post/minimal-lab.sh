@@ -354,8 +354,6 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F 
 -a always,exit -F arch=b64 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b32 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
@@ -367,10 +365,6 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b32 -S lremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S lremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S lremovexattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S lsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b64 -S lsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b32 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S lsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
@@ -472,10 +466,6 @@ cat << 'EOF.audit-rules' > /etc/audit/audit.rules
 -a always,exit -F arch=b32 -S lsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S lsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S lsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S lsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b64 -S lsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
 -a always,exit -F arch=b32 -S mount,umount,umount2 -F auid>=1000 -F auid!=unset -F key=mounts
 -a always,exit -F arch=b32 -S mount -F auid>=1000 -F auid!=unset -F key=export
@@ -544,7 +534,6 @@ cat << 'EOF.audit-rules' > /etc/audit/audit.rules
 
 -a always,exit -F path=/usr/libexec/openssh/ssh-keysign -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 
--a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/chage -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/crontab -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/gpasswd -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
@@ -591,7 +580,6 @@ cat << 'EOF.audit-rules' > /etc/audit/audit.rules
 -w /var/log/tallylog -p wa -k logins
 
 --loginuid-immutable
---backlog_wait_time 60000
 -e 2
 EOF.audit-rules
 
