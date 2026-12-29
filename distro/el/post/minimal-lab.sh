@@ -1449,7 +1449,7 @@ Defaults    env_keep += "LC_COLLATE LC_IDENTIFICATION LC_MEASUREMENT LC_MESSAGES
 Defaults    env_keep += "LC_MONETARY LC_NAME LC_NUMERIC LC_PAPER LC_TELEPHONE"
 Defaults    env_keep += "LC_TIME LC_ALL LANGUAGE LINGUAS _XKB_CHARSET XAUTHORITY"
 Defaults    secure_path = /sbin:/bin:/usr/sbin:/usr/bin
-Defaults    timestamp_tieout = 5
+Defaults    timestamp_timeout = 5
 
 root	  ALL=(ALL) ALL
 %wheel	ALL=(ALL) ALL
@@ -1462,7 +1462,7 @@ Defaults    !visiblepw
 Defaults    !rootpw
 Defaults    !runaspw
 Defaults    !targetpw
-Defaults    timestamp_tieout = 5
+Defaults    timestamp_tmieout = 5
 
 %wheel  ALL=(ALL)       TYPE=sysadm_t ROLE=sysadm_r   ALL
 EOF.sudoers-sysadmin
