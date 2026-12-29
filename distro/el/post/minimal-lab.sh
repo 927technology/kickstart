@@ -423,8 +423,6 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -w /etc/sudoers.d/ -p wa -k actions
 -w /var/spool/cron -p wa -k cron
 -w /var/log/lastlog -p wa -k logins
--w /var/log/lastlog -p wa -k logins
--w /var/log/tallylog -p wa -k logins
 -w /var/log/tallylog -p wa -k logins
 
 
