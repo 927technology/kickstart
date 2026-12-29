@@ -332,13 +332,15 @@ systemctl enable 927-aide-init.service 927-aide-check.timer
 # Vulnerability IDs: V-271527, V-271528, V-271564, V-271565, V-278952, V-271536, V-271566, V-271540, V-271544, V-271546,
 # V-271547, V-271548, V-271551, V-271534, V-271552, V-278952, V-271528, V-271570, V-271590, V-271529, V-271530, V-271531
 # V-271532, V-271533, V-271597, V-271579, V-271580, V-271603, V-271601, V-271600, V-271599, V-271582, V-271536, V-271536
-# V-271536, V-271536, V-271536
+# V-271536, V-271536, V-271536, V-271540, V-271571, V-271565, V-27156
 
 # Audit rules are installed into the image; auditd loads them on first boot.
 install -m 0600 /usr/share/audit/sample-rules/10-base-config.rules /etc/audit/rules.d/10-927-base.rules
 install -m 0600 /usr/share/audit/sample-rules/30-stig.rules /etc/audit/rules.d/30-927-stig.rules
 
 cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
+-a always,exit -F arch=b32 -S delete_module -F auid>=1000 -F auid!=unset -F key=modules
+-a always,exit -F arch=b64 -S delete_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b32 -S execve -C uid!=euid -F euid=0 -k setuid
 -a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -k setuid
 -a always,exit -F arch=b32 -S execve -C gid!=egid -F egid=0 -k setgid
@@ -355,8 +357,12 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F 
+-a always,exit -F arch=b64 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
+-a always,exit -F arch=b32 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F key=modules
 -a always,exit -F arch=b32 -S init_module,finit_module,delete_module -F key=modules
+-a always,exit -F arch=b64 -S init_module -F auid>=1000 -F auid!=unset -F key=modules
+-a always,exit -F arch=b32 -S init_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b32 -S lremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b32 -S lremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S lremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
@@ -384,14 +390,9 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -a always,exit -F arch=b32 -S setxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S setxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S setxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b32 -S unlink,unlinkat,rename,renameat,rmdir -F auid>=1000 -F auid!=unset -F key=delete
-
-
-
 
 -a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
 -a always,exit -F path=/usr/bin/chsh -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
@@ -420,6 +421,8 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -w /etc/cron.d -p wa -k cron
 -w /etc/cron.d/ -p wa -k cronjobs
 -w /etc/cron.d/ -p wa -k cronjobs
+-w /var/log/faillock -p wa -k logins
+-w /var/log/faillock -p wa -k logins
 -w /etc/group -p wa -k audit_rules_usergroup_modification
 -w /etc/group -p wa -k audit_rules_usergroup_modification
 -w /etc/gshadow -p wa -k audit_rules_usergroup_modification
@@ -435,13 +438,18 @@ cat << 'EOF.auditd' > /etc/audit/rules.d/90-927-stig.rules
 -w /etc/sudoers.d/ -p wa -k actions
 -w /etc/sudoers.d/ -p wa -k actions
 -w /var/spool/cron -p wa -k cron
+-w /var/log/lastlog -p wa -k logins
+-w /var/log/lastlog -p wa -k logins
+-w /var/log/tallylog -p wa -k logins
+-w /var/log/tallylog -p wa -k logins
+
 
 --loginuid-immutable
 -f 2
 EOF.auditd
 chmod 0600 /etc/audit/rules.d/90-927-stig.rules
 
-cat << 'EOF.audit' >> /etc/audit/auditd.conf
+cat << 'EOF.audit' > /etc/audit/auditd.conf
 local_events = yes
 write_logs = yes
 log_file = /var/log/audit/audit.log
@@ -455,14 +463,14 @@ priority_boost = 4
 name_format = fqd
 ##name = mydomain
 max_log_file_action = ROTATE
-space_left = 25
-space_left_action = single
+space_left = 25%
+space_left_action = SYSLOG
 verify_email = yes
 action_mail_acct = root
 admin_space_left = 5
-admin_space_left_action = single
-disk_full_action = single
-disk_error_action = single
+admin_space_left_action = SUSPEND
+disk_full_action = SUSPEND
+disk_error_action = SUSPEND
 use_libwrap = yes
 ##tcp_listen_port = 60
 tcp_listen_queue = 5
@@ -1124,6 +1132,37 @@ chmod 0644 /etc/profile.d/927-tmout.sh
 cat << 'EOF.security' > /etc/security/limits.conf
 * hard maxlogins 10
 EOF.security
+
+
+
+# rsyslog
+cat << 'EOF.rsyslog' > /etc/rsyslog.conf
+global(workDirectory="/var/lib/rsyslog")
+module(load="builtin:omfile" Template="RSYSLOG_TraditionalFileFormat")
+module(load="imuxsock"    # provides support for local system logging (e.g. via logger command)
+       SysSock.Use="off") # Turn off message reception via local log socket; 
+                          # local messages are retrieved through imjournal now.
+module(load="imjournal"             # provides access to the systemd journal
+       UsePid="system" # PID nummber is retrieved as the ID of the process the journal entry originates from
+       FileCreateMode="0644" # Set the access permissions for the state file
+       StateFile="imjournal.state") # File to store the position in the journal
+include(file="/etc/rsyslog.d/*.conf" mode="optional")
+module(load="imudp") # needs to be done just once
+input(type="imudp" port="514")
+module(load="imtcp") # needs to be done just once
+input(type="imtcp" port="514")
+
+*.info;mail.none;authpriv.none;cron.none action(type="omfile" file="/var/log/messages")
+authpriv.* action(type="omfile" file="/var/log/secure")
+mail.* action(type="omfile" file="/var/log/maillog" sync="on")
+cron.* action(type="omfile" file="/var/log/cron")
+*.emerg action(type="omusrmsg" users="*")
+uucp,news.crit action(type="omfile" file="/var/log/spooler")
+local7.* action(type="omfile" file="/var/log/boot.log")
+
+auth.*;authpriv.* /var/log/secure daemon.* /var/log/messages
+
+EOF.rsyslog
 
 
 # SSH
