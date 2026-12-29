@@ -452,16 +452,13 @@ cat << 'EOF.audit-rules' > /etc/audit/audit.rules
 -a always,exit -F arch=b64 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b32 -S finit_module -F auid>=1000 -F auid!=unset -F key=modules
 -a always,exit -F arch=b32 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S fremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fremovexattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b32 -S fremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fremovexattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b32 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
+-a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b32 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
--a always,exit -F arch=b32 -S fsetxattr -F auid=0 -F key=perm_mod
--a always,exit -F arch=b64 -S fsetxattr -F auid>=1000 -F auid!=unset -F key=perm_mod
 -a always,exit -F arch=b64 -S fsetxattr -F auid=0 -F 
 -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F key=modules
 -a always,exit -F arch=b32 -S init_module,finit_module,delete_module -F key=modules
@@ -798,7 +795,8 @@ Wants=time-sync.target
 Type=oneshot
 # Wait for chronyd to update the clock and the remaining
 # correction to be less than 0.1 seconds
-ExecStart=/usr/bin/chronyc waitsync 0 0.1 0.0 1
+# ExecStart=/usr/bin/chronyc waitsync 0 0.1 0.0 1
+ExecStart=/usr/bin/chronyc
 # Wait for at most 3 minutes
 TimeoutStartSec=180
 RemainAfterExit=yes
@@ -1465,6 +1463,15 @@ Defaults    timestamp_timeout = 5
 
 %wheel  ALL=(ALL)       TYPE=sysadm_t ROLE=sysadm_r   ALL
 EOF.sudoers-sysadmin
+
+chmod 0440 /etc/sudoers.d/sysadmin
+
+cat << 'EOF.sudoers-cloud_init' >> /etc/sudoers.d/90-cloud-init-users
+Defaults    !visiblepw
+Defaults    !rootpw
+Defaults    !runaspw
+Defaults    !targetpw
+EOF.sudoers-cloud_init
 
 # usbguard
 # V-271700
