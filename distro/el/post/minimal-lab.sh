@@ -1354,11 +1354,20 @@ chmod 0644 /etc/issue /etc/issue.net
 # printf '%s\n' 'Banner /etc/issue.net' > /etc/ssh/sshd_config.d/01-banner.conf
 # chmod 0644 /etc/ssh/sshd_config.d/01-banner.conf
 
+
+cat << 'EOF.sshd' >> /etc/ssh/sshd.conf
+ClientAliveCountMax 1
+ClientAliveInterval 180
+Compression no
+EOF.sshd
+
+
 # Explicit SSH defaults; role-specific configuration must preserve these controls.
-cat << 'EOF.sshd' > /etc/ssh/sshd_config.d/00-927-stig.conf
+cat << 'EOF.sshd-stig' > /etc/ssh/sshd_config.d/00-927-stig.conf
 Banner /etc/issue.net
-ClientAliveCountMax 180
-ClientAliveInterval 1
+ClientAliveCountMax 1
+ClientAliveInterval 180
+Compression no
 GSSAPIAuthentication no
 HostbasedAuthentication no
 IgnoreRhosts yes
@@ -1374,7 +1383,7 @@ RekeyLimit 1G 1h
 StrictModes yes
 X11Forwarding no
 X11UseLocalhost yes
-EOF.sshd
+EOF.sshd-stig
 chmod 0600 /etc/ssh/sshd_config.d/00-927-stig.conf
 
 # remove x11forward from redhat config
@@ -1383,7 +1392,6 @@ sed -i 's/GSSAPIAuthentication\ yes/GSSAPIAuthentication\ no/g' /etc/ssh/sshd_co
 
 # Each clone must generate its own SSH host keys on first boot.
 rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
-
 
 # Systemd
 # Vulnerability IDs: V-271742, V-271751, V-271752
@@ -1450,6 +1458,12 @@ EOF.sudoers
 
 # V-284946
 cat << 'EOF.sudoers-sysadmin' > /etc/sudoers.d/sysadmin
+Defaults    !visiblepw
+Defaults    !rootpw
+Defaults    !runaspw
+Defaults    !targetpw
+Defaults    timestamp_tieout = 5
+
 %wheel  ALL=(ALL)       TYPE=sysadm_t ROLE=sysadm_r   ALL
 EOF.sudoers-sysadmin
 
